@@ -1,0 +1,6 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{@apply bg-night text-cream font-body antialiased}
+:focus-visible{outline:2px solid #f2a33a;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.35}} .live-dot{animation:pulseDot 1.6s infinite}
+@keyframes drive{from{transform:translateX(-30%)}to{transform:translateX(130%)}} .bus{animation:drive 26s linear infinite}
