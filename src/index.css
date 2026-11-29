@@ -4,3 +4,5 @@ body{@apply bg-night text-cream font-body antialiased}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.35}} .live-dot{animation:pulseDot 1.6s infinite}
 @keyframes drive{from{transform:translateX(-30%)}to{transform:translateX(130%)}} .bus{animation:drive 26s linear infinite}
+html,body{overflow-x:hidden;max-width:100%}button,select,a{touch-action:manipulation}button{min-height:40px;min-width:40px}
+@keyframes sceneIn{from{opacity:0}to{opacity:1}}.scene-in{animation:sceneIn 1.2s ease both}

@@ -2,7 +2,7 @@ import {Play,Pause,SkipBack,SkipForward,Volume2,VolumeX} from 'lucide-react'
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
 export function PlayerBar({p,lang,muted,setMuted,vol,setVol}){const playing=p.state==='playing'
 const B=({l,f,children})=><button aria-label={l} onClick={f} className="rounded-full p-2.5 transition hover:bg-cream/10">{children}</button>
-return(<div className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-char/95 px-4 py-3 backdrop-blur">
+return(<div className="fixed inset-x-0 bottom-0 z-40 border-t border-gold/20 bg-char/95 px-3 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-4">
 <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-1">
 <div className="min-w-0 flex-1 basis-40"><p className="truncate text-sm font-medium">{p.title||'Press Start the journey'}</p>
 <p className="truncate text-xs text-cream/60">{p.author?`${p.author} · `:''}{lang} · shuffle · {p.state}</p></div>

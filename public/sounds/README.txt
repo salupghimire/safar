@@ -1,2 +1,3 @@
-Put real horn recordings here (original or properly licensed): truck.mp3, bus.mp3, ev.mp3, suv.mp3, bike.mp3
-Missing files fall back to a synthesized horn.
+Horn sounds (CC0 / public domain, from BigSoundBank.com): files 2721.mp3, 0258.mp3, 0260.mp3, 0257.mp3.
+Run `npm run sounds` once to download them here. Until then SAFAR streams them from BigSoundBank, then falls back to a synthesized horn.
+To use your own recordings, change `file` in src/data/vehicles.js and add that .mp3 here. Only use original or properly licensed sounds.
