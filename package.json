@@ -7,29 +7,27 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "sounds": "node scripts/download-sounds.mjs"
+    "sounds": "node scripts/download-sounds.mjs",
+    "test:controls": "node scripts/test-controller.mjs"
   },
   "dependencies": {
     "framer-motion": "^11.11.0",
     "lucide-react": "^0.452.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "three": "^0.169.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.20",
-    "esbuild": "^0.25.12",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
-    "vite": "^6.4.6"
+    "vite": "^5.4.8"
   },
   "description": "SAFAR — a nostalgic night-highway music journey (React + Vite).",
   "license": "MIT",
   "author": "Salup Ghimire <https://salupghimire.com.np>",
   "engines": {
     "node": ">=18"
-  },
-  "allowScripts": {
-    "esbuild@0.25.12": true
   }
 }

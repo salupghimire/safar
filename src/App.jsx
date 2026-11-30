@@ -9,49 +9,21 @@ export default function App(){
  const [lists,setLists]=useLocalStorage('safar.playlists.v2',emptyLists),[source,setSource]=useLocalStorage('safar.source','default')
  const [journey,setJourney]=useState(false),[manage,setManage]=useState(false),[drive,setDrive]=useState(false),[cabin,setCabin]=useState(false),[msg,setMsg]=useState('')
  const p=useYouTubePlayer('yt-player')
- const [musicStarted,setMusicStarted]=useState(false)
  useEffect(()=>{p.volume(vol)},[vol,p.ready]);useEffect(()=>{p.mute(muted)},[muted,p.ready])
  useEffect(()=>{if(!msg)return;const t=setTimeout(()=>setMsg(''),3000);return()=>clearTimeout(t)},[msg])
- const startPlaylistForLanguage = targetLang => {
-  const pool = source === 'default'
-   ? [defaultPlaylists[targetLang]]
-   : (lists[targetLang] || [])
-
-  const id = pool[Math.floor(Math.random() * pool.length)]
-
-  if (!id) {
-   setMsg('No ' + targetLang + ' playlist selected. Add a playlist first.')
-   return false
-  }
-
-  if (!p.ready) {
-   setMsg(p.error || 'YouTube player is still loading. Try again shortly.')
-   return false
-  }
-
-  if (!p.start(id, targetLang)) {
-   setMsg('Could not start the ' + targetLang + ' playlist. Please try again.')
-   return false
-  }
-
-  return true
- }
-
- const changeLanguage = nextLang => {
-  setLang(nextLang)
-
-  if (musicStarted) {
-   startPlaylistForLanguage(nextLang)
-  }
- }
  const mine=lists[lang]||[]
- const go=v=>{
-  setVehicle(v)
-
-  if (startPlaylistForLanguage(lang)) {
-   setMusicStarted(true)
-   setJourney(false)
-   setCabin(true)
+ const go=v=>{setVehicle(v);const pool=source==='default'?[defaultPlaylists[lang]]:mine;const id=pool[Math.floor(Math.random()*pool.length)]
+  if(id&&p.start(id)){setJourney(false);setCabin(true)}else setMsg('Player is still loading. Try again in a moment.')}
+ const changeLanguage=nextLang=>{
+  const active=['playing','paused','buffering'].includes(p.state)
+  setLang(nextLang)
+  if(!active)return
+  const pool=source==='default'?[defaultPlaylists[nextLang]]:(lists[nextLang]||[])
+  const id=pool[Math.floor(Math.random()*pool.length)]
+  if(id){
+   if(!p.start(id))setMsg('Player is still loading. Try again in a moment.')
+  }else{
+   setMsg('No custom playlist added for '+nextLang+'. Add one or select Default playlist.')
   }
  }
  const add=id=>setLists({...lists,[lang]:[...new Set([...mine,id])]})

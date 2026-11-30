@@ -1,5 +1,5 @@
-import {useEffect,useRef,useState} from 'react'; import {ChevronLeft,ChevronRight} from 'lucide-react'
-const LN=[-.62,0,.62], SC={truck:1.15,bus:1.2,car:.85,jeep:.95,bike:.55}
+import {useEffect,useRef,useState} from 'react'; import {createState,stepVehicle} from '../game/vehicleControl.js'
+const LN=[-.62,0,.62], HALF={dhaba:.62,house:.62,tower:.2,sign:.35,tree:.28,pine:.28,lamp:.15,post:.08}, SC={truck:1.15,bus:1.2,car:.85,jeep:.95,bike:.55}
 const TH={
  truck:{sky:['#05070f','#1a1210','#7a3216'],road:['#2a2622','#171310'],edge:'#f2a33a',mount:['#1c1411','#120d0a'],ground:'#0d0a08',dhaba:1},
  bus:{sky:['#060b1a','#0c1530','#6a2a1c'],road:['#2a2c34','#15171d'],edge:'#c9a45c',mount:['#0f1a36','#0a1226'],ground:'#080b12',dhaba:1},
@@ -60,23 +60,21 @@ const dial=(c,x,y,r,v,label)=>{c.save();c.translate(x,y);const g=c.createRadialG
 const steerWheel=(c,x,y,r,ry,ang,col)=>{c.save();c.translate(x,y);c.rotate(ang);c.scale(1,ry/r);const g=c.createLinearGradient(-r,-r,r,r);g.addColorStop(0,'#2e2e36');g.addColorStop(.5,'#0b0b0f');g.addColorStop(1,'#2a2a30')
  c.strokeStyle=g;c.lineWidth=r*.16;c.beginPath();c.arc(0,0,r,0,7);c.stroke();c.strokeStyle='#14141a';c.lineWidth=r*.12;[[-1,0],[1,0],[0,1]].forEach(([a,b])=>{c.beginPath();c.moveTo(0,0);c.lineTo(a*r*.9,b*r*.9);c.stroke()})
  c.fillStyle='#1a1a20';c.beginPath();c.arc(0,0,r*.22,0,7);c.fill();c.strokeStyle=col;c.lineWidth=r*.03;c.stroke();c.fillStyle=col;c.fillRect(-r*.02,-r*.98,r*.04,r*.1);c.restore()}
-export default function Drive({vehicle,view,titleRef,api}){
- const ref=useRef(null),vw=useRef(view),S=useRef(null),[hud,setHud]=useState({km:0,left:6,hits:0,note:''})
+export default function Drive({vehicle,view,titleRef,input}){
+ const ref=useRef(null),vw=useRef(view),S=useRef(null),[hud,setHud]=useState({kmh:0,km:0,left:6,hits:0,note:''})
  vw.current=view
  if(!S.current)S.current={lane:1,x:0,tx:0,ang:0,obs:[],side:[],dist:0,base:0,speed:.5,spawn:8,sideT:0,grace:0,easy:0,flash:0,shake:0,hits:0,head:0,curve:0,t:0,arrive:0}
  useEffect(()=>{
   const cv=ref.current,c=cv.getContext('2d'),T=TH[vehicle]||TH.bus,s=S.current,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+  s.ctl=createState(vehicle)
   let W=2,H=2,hz=1,raf,dead=false,last=performance.now()
   const stars=[...Array(80)].map(()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.4,ph:Math.random()*6}))
   const drops=[...Array(T.rain?60:0)].map(()=>({x:Math.random(),y:Math.random()}))
   const wd=[...Array(T.rain?34:0)].map(()=>({x:Math.random(),y:.06+Math.random()*.55,r:Math.random()*3+1}))
   const rs=()=>{const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=cv.width=Math.max(2,Math.round(r.width*d));H=cv.height=Math.max(2,Math.round(r.height*d))};rs()
   const rh=p=>W*(.03+.44*p),cvx=p=>s.curve*(1-p)*(1-p)*W*.32,X=(u,p)=>W/2+(u-s.x*.85)*rh(p)+cvx(p),Y=p=>hz+(H-hz)*p
-  const steer=d=>{s.lane=Math.max(0,Math.min(2,s.lane+d));s.tx=LN[s.lane]};api.current.steer=steer
-  const key=e=>{if(e.key==='ArrowLeft'||e.key==='a')steer(-1);if(e.key==='ArrowRight'||e.key==='d')steer(1)}
-  window.addEventListener('keydown',key);window.addEventListener('resize',rs)
-  const upd=dt=>{s.t+=dt;const tgt=(.5+Math.min(s.dist/8000,.25))*(s.easy>0?.7:1)*(s.grace>1?.55:1);s.speed+=(tgt-s.speed)*Math.min(1,dt*1.6)
-   s.x+=(s.tx-s.x)*Math.min(1,dt*7);s.ang+=((s.tx-s.x)*1.6-s.ang)*Math.min(1,dt*8)
+  window.addEventListener('resize',rs)
+  const upd=dt=>{s.t+=dt;const st=s.ctl;stepVehicle(st,input.current,dt);s.speed=st.speed;s.x=st.x;s.ang=st.steer*.9
    s.dist+=s.speed*dt*40;s.grace=Math.max(0,s.grace-dt);s.easy=Math.max(0,s.easy-dt);s.flash=Math.max(0,s.flash-dt*2);s.shake=Math.max(0,s.shake-dt*2.5)
    s.curve=Math.sin(s.dist/520)*.8+Math.sin(s.dist/210)*.25;s.head+=s.curve*dt*s.speed*.05
    if((s.dist-s.base)/1000>=6&&!s.arrive)s.arrive=4;if(s.arrive>0){s.arrive-=dt;if(s.arrive<=0)s.base=s.dist}
@@ -85,19 +83,20 @@ export default function Drive({vehicle,view,titleRef,api}){
     const n=1;[0,1,2].sort(()=>Math.random()-.5).slice(0,n).forEach(l=>{const k=['truck','bus','car','jeep','bike','rock','cone'][Math.floor(Math.random()*7)],veh=!['rock','cone'].includes(k)
      s.obs.push({d:veh?.18:.03,u:LN[l],k,hit:false,rate:veh?.55:1,pal:PAL[Math.floor(Math.random()*PAL.length)]})})}
    s.sideT-=dt;if(s.sideT<=0){s.sideT=.28;const sd=Math.random()<.5?-1:1,r=Math.random();let k,u
-    if(r<.3){k='post';u=sd*1.1}else if(r<.45){k='lamp';u=sd*1.32}else if(r<.52){k=T.dhaba?'dhaba':T.city?'tower':'house';u=sd*(1.9+Math.random()*.6)}else if(r<.55){k='sign';u=sd*1.4}else{k=T.snow?'pine':'tree';u=sd*(1.5+Math.random()*1.8)}
-    s.side.push({d:.02,u,k,v:Math.random()})}
-   s.obs.forEach(o=>{o.d+=v*o.rate;if(!o.hit&&s.grace<=0&&o.d>.86&&o.d<.97&&Math.abs(o.u-s.x)<.4){o.hit=true;s.hits++;s.grace=1.8;s.easy=5;s.flash=1;s.shake=.6;navigator.vibrate?.(60)}})
+    if(r<.3){k='post';u=sd*1.1}else if(r<.45){k='lamp';u=sd*1.32}else if(r<.52){k=T.dhaba?'dhaba':T.city?'tower':'house';u=sd*(2+Math.random()*.5)}else if(r<.55){k='sign';u=sd*1.4}else{k=T.snow?'pine':'tree';u=sd*(1.6+Math.random()*1.8)}
+    const clash=s.side.some(o=>Math.abs(o.d-.02)<.05&&Math.abs(o.u-u)<HALF[k]+HALF[o.k]+.1)
+    if(!clash)s.side.push({d:.02,u,k,v:Math.random()})}
+   s.obs.forEach(o=>{o.d+=v*o.rate;if(!o.hit&&s.grace<=0&&o.d>.86&&o.d<.97&&Math.abs(o.u-s.x)<.4){o.hit=true;s.hits++;s.ctl.speed=Math.max(0,s.ctl.speed*.6);s.grace=1.8;s.easy=5;s.flash=1;s.shake=.6;navigator.vibrate?.(60)}})
    s.side.forEach(o=>o.d+=v);s.obs=s.obs.filter(o=>o.d<1.1);s.side=s.side.filter(o=>o.d<1.2)
    drops.forEach(r=>{r.y+=dt*1.4;if(r.y>1){r.y=0;r.x=Math.random()}})}
-  const side=o=>{const p=o.d*o.d,x=X(o.u,p),y=Y(p),q=H*.5*(.02+.75*p),sg=o.u<0?1:-1;c.save();c.globalAlpha=Math.min(1,p*6+.2)
+  const side=o=>{const p=o.d*o.d,x=X(o.u,p),y=Y(p),q=rh(p)*.48,sg=o.u<0?1:-1;c.save();c.globalAlpha=Math.min(1,p*6+.2)
    if(o.k==='tree'||o.k==='pine'){c.fillStyle='#1a120c';c.fillRect(x-q*.06,y-q*.4,q*.12,q*.4);const col=o.k==='pine'?'#10281c':'#0e2418';for(let i=0;i<3;i++){c.fillStyle=col;c.beginPath();c.moveTo(x,y-q*(1.1+i*.0)-i*q*.5+q*.5);c.lineTo(x-q*(.55-i*.12),y-q*(.35+i*.45));c.lineTo(x+q*(.55-i*.12),y-q*(.35+i*.45));c.fill()}
     if(o.k==='pine'){c.fillStyle='rgba(230,238,250,.55)';c.beginPath();c.moveTo(x,y-q*1.6);c.lineTo(x-q*.14,y-q*1.25);c.lineTo(x+q*.14,y-q*1.25);c.fill()}}
    else if(o.k==='lamp'){c.strokeStyle='#2b2f3a';c.lineWidth=Math.max(1,q*.05);c.beginPath();c.moveTo(x,y);c.lineTo(x,y-q*2.1);c.lineTo(x+sg*q*.5,y-q*2.2);c.stroke();glow(c,x+sg*q*.5,y-q*2.15,q*1.6,'rgba(255,190,90,1)',.9);glow(c,x+sg*q*.5,y-q*2.15,q*.35,'rgba(255,245,210,1)',1)}
    else if(o.k==='post'){c.fillStyle='#d9d4c6';c.fillRect(x-q*.03,y-q*.3,q*.06,q*.3);glow(c,x,y-q*.25,q*.3,o.v<.5?'rgba(255,230,170,1)':'rgba(255,70,50,1)',.8)}
    else if(o.k==='dhaba'||o.k==='house'){const bw=q*2.4;c.fillStyle='#2a1c17';c.fillRect(x-bw/2,y-q*1.1,bw,q*1.1);c.fillStyle='#5f2118';c.beginPath();c.moveTo(x-bw*.6,y-q*1.1);c.lineTo(x,y-q*1.7);c.lineTo(x+bw*.6,y-q*1.1);c.fill()
     for(let i=0;i<3;i++){c.fillStyle=`rgba(242,163,58,${.8+.2*Math.sin(s.t*3+i+o.v*9)})`;c.fillRect(x-bw*.4+i*bw*.28,y-q*.85,bw*.2,q*.45)}glow(c,x,y-q*.6,q*3.2,'rgba(242,163,58,1)',.7)
-    if(o.k==='dhaba'){c.fillStyle='#14100e';c.fillRect(x+sg*bw*.9-q*.5,y-q*.7,q,q*.7);c.fillStyle='#d03030';c.fillRect(x+sg*bw*.9-q*.45,y-q*.2,q*.15,q*.1);if(q>14){c.fillStyle='#f6ecd8';c.font=`${q*.28}px Inter,sans-serif`;c.textAlign='center';c.fillText('DHABA',x,y-q*1.15)}}}
+    if(o.k==='dhaba'){c.fillStyle='#14100e';const tx=x-sg*(bw*.5+q*.8);c.fillRect(tx-q*.5,y-q*.7,q,q*.7);c.fillStyle='#d03030';c.fillRect(tx-q*.45,y-q*.2,q*.15,q*.1);if(q>14){c.fillStyle='#f6ecd8';c.font=`${q*.28}px Inter,sans-serif`;c.textAlign='center';c.fillText('DHABA',x,y-q*1.15)}}}
    else if(o.k==='tower'){c.fillStyle='#0a1830';c.fillRect(x-q*.18,y-q*2.6,q*.36,q*2.6);c.fillStyle='#22d3ee';c.fillRect(x-q*.03,y-q*2.6,q*.06,q*2.6);glow(c,x,y-q*1.8,q*1.6,'rgba(34,211,238,1)',.7);glow(c,x,y-q*2.4,q*1,'rgba(255,80,200,1)',.5)}
    else if(o.k==='sign'){const km=Math.max(1,Math.ceil(6-(s.dist-s.base)/1000-.2));c.fillStyle='#2b2f3a';c.fillRect(x-q*.5,y-q*.9,q*.06,q*.9);c.fillRect(x+q*.44,y-q*.9,q*.06,q*.9);c.fillStyle='#0f5a3a';rr(c,x-q*.62,y-q*1.5,q*1.24,q*.66,q*.05);c.fill();glow(c,x,y-q*1.2,q*1.2,'rgba(255,255,255,1)',.12)
     if(q>10){c.fillStyle='#fff';c.font=`bold ${q*.26}px Inter,sans-serif`;c.textAlign='center';c.fillText('HOME',x,y-q*1.25);c.fillText(km+' km',x,y-q*.95)}}
@@ -106,7 +105,7 @@ export default function Drive({vehicle,view,titleRef,api}){
    if(o.k==='rock'){const g=c.createRadialGradient(x-w*.1,y-w*.3,w*.05,x,y-w*.2,w*.5);g.addColorStop(0,'#6a6e78');g.addColorStop(1,'#2a2d34');c.fillStyle=g;c.beginPath();c.ellipse(x,y-w*.2,w*.45,w*.3,0,0,7);c.fill()}
    else if(o.k==='cone'){c.fillStyle='#ff7a1a';c.beginPath();c.moveTo(x,y-w*.8);c.lineTo(x-w*.3,y);c.lineTo(x+w*.3,y);c.fill();c.fillStyle='#f6ecd8';c.fillRect(x-w*.15,y-w*.42,w*.3,w*.1);glow(c,x,y-w*.8,w*.3,'rgba(255,140,40,1)',.6)}
    else rear(c,o.k,x,y,w*SC[o.k],{col:o.pal[0],col2:o.pal[1],brake:false});c.restore()}
-  const player=()=>{const k=vehicle,sz={truck:.27,bus:.28,ev:.22,suv:.24,bike:.2}[k]*W,pal=PP[k];rear(c,k,W/2,Y(.82)+Math.sin(s.t*22)*sz*.004*s.speed,sz,{col:pal[0],col2:pal[1],brake:s.grace>0,lean:k==='bike'?s.ang*.4:s.ang*.05})}
+  const player=()=>{const k=vehicle,sz={truck:.27,bus:.28,ev:.22,suv:.24,bike:.2}[k]*W,pal=PP[k];rear(c,k,W/2,Y(.82)+Math.sin(s.t*22)*sz*.004*s.speed+s.ctl.pitch*sz*.4,sz,{col:pal[0],col2:pal[1],brake:s.ctl.braking||s.grace>0,lean:s.ctl.roll})}
   const cabin=()=>{const k=vehicle,big=k==='truck'||k==='bus',ang=s.ang*1.4+s.curve*.25,spd=Math.min(1,s.speed/.8),kmh=Math.round(s.speed*140),title=titleRef.current||'SAFAR'
    c.save();c.translate(0,Math.sin(s.t*38)*spd*1.2)
    if(k==='bike'){const bar=sx=>{c.save();c.translate(W/2,H*.95);c.scale(sx,1);const g=c.createLinearGradient(0,-H*.1,0,0);g.addColorStop(0,'#e8ecf2');g.addColorStop(1,'#4a4f5a')
@@ -157,11 +156,7 @@ export default function Drive({vehicle,view,titleRef,api}){
    if(cab)cabin()
    if(s.flash>0){c.fillStyle=`rgba(255,40,40,${s.flash*(reduce?.15:.35)})`;c.fillRect(-40,-40,W+80,H+80)}c.restore()}
   const loop=t=>{if(dead)return;const dt=Math.min(.05,(t-last)/1000);last=t;upd(dt);draw();raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)
-  const iv=setInterval(()=>setHud({km:(s.dist-s.base)/1000,left:Math.max(0,6-(s.dist-s.base)/1000),hits:s.hits,note:s.arrive>0?'घर पुग्यो — Welcome home ❤':s.grace>0?'Bump! Easing off, recovering…':''}),250)
-  return()=>{dead=true;cancelAnimationFrame(raf);clearInterval(iv);window.removeEventListener('keydown',key);window.removeEventListener('resize',rs)}},[vehicle])
- const dir=d=>api.current.steer?.(d)
- return(<div className="absolute inset-0"><canvas ref={ref} role="img" aria-label="Animated night road. Steer with left and right arrows, the buttons, or by tapping the left or right side, to avoid vehicles and obstacles." className="h-full w-full touch-none"
- onPointerDown={e=>{const r=e.currentTarget.getBoundingClientRect();dir(e.clientX-r.left<r.width/2?-1:1)}}/>
- <div className="pointer-events-none absolute left-4 top-16 rounded-lg bg-night/70 px-3 py-2 text-xs"><p>Home in {hud.left.toFixed(1)} km · bumps {hud.hits}</p>{hud.note&&<p className="text-amber" role="status">{hud.note}</p>}</div>
- <button aria-label="Steer left" onClick={()=>dir(-1)} className="absolute left-3 top-[48%] flex h-14 w-14 items-center justify-center rounded-full bg-night/50 ring-1 ring-gold/50"><ChevronLeft/></button>
- <button aria-label="Steer right" onClick={()=>dir(1)} className="absolute right-3 top-[48%] flex h-14 w-14 items-center justify-center rounded-full bg-night/50 ring-1 ring-gold/50"><ChevronRight/></button></div>)}
+  const iv=setInterval(()=>setHud({kmh:Math.round(s.speed*140),km:(s.dist-s.base)/1000,left:Math.max(0,6-(s.dist-s.base)/1000),hits:s.hits,note:s.arrive>0?'घर पुग्यो — Welcome home ❤':s.grace>0?'Bump! Easing off, recovering…':''}),250)
+  return()=>{dead=true;cancelAnimationFrame(raf);clearInterval(iv);window.removeEventListener('resize',rs)}},[vehicle])
+ return(<div className="absolute inset-0"><canvas ref={ref} role="img" aria-label="Animated night road. Drive with W, A, S, D and Space, or the on-screen controls." className="h-full w-full touch-none"/>
+ <div className="pointer-events-none absolute left-3 top-16 rounded-lg bg-night/70 px-3 py-2 text-xs sm:left-4"><p>{hud.kmh} km/h · Home in {hud.left.toFixed(1)} km · bumps {hud.hits}</p>{hud.note&&<p className="text-amber" role="status">{hud.note}</p>}<p className="text-[10px] text-cream/50">Simulated ride · not driving guidance</p></div></div>)}

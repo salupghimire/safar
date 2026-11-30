@@ -1,4 +1,4 @@
-﻿User-agent: *
+User-agent: *
 Allow: /
 
-Sitemap: https://safar-journey.vercel.app/sitemap.xml
+Sitemap: https://safar.example.com/sitemap.xml

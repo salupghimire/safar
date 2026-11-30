@@ -6,3 +6,6 @@ body{@apply bg-night text-cream font-body antialiased}
 @keyframes drive{from{transform:translateX(-30%)}to{transform:translateX(130%)}} .bus{animation:drive 26s linear infinite}
 html,body{overflow-x:hidden;max-width:100%}button,select,a{touch-action:manipulation}button{min-height:40px;min-width:40px}
 @keyframes sceneIn{from{opacity:0}to{opacity:1}}.scene-in{animation:sceneIn 1.2s ease both}
+@keyframes driveSvg{from{transform:translateX(-420px)}to{transform:translateX(1500px)}}
+.kb-guide{display:none}.touch-ctl{display:flex}
+@media (hover:hover) and (pointer:fine){.kb-guide{display:flex}.touch-ctl{display:none}}

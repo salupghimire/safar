@@ -1,6 +1,6 @@
-import {useEffect,useState} from 'react'; import {Radio} from 'lucide-react'
-export function LiveButton({song,state}){ // song = current title
- const [t,setT]=useState(()=>new Date());useEffect(()=>{const i=setInterval(()=>setT(new Date()),1000);return()=>clearInterval(i)},[])
+﻿import {useEffect,useState} from 'react'; import {Radio} from 'lucide-react'
+export function LiveButton({song,state}){
+const [t,setT]=useState(new Date());useEffect(()=>{const i=setInterval(()=>setT(new Date()),1000);return()=>clearInterval(i)},[])
 const on=state==='playing'
 return(<a href="#top" className="flex items-center gap-2 rounded-full border border-amber/60 bg-maroon/70 px-3 py-1.5 text-xs transition hover:bg-maroon" aria-label="Jump to the live player">
 <span className={`h-2 w-2 rounded-full ${on?'bg-red-500 live-dot':'bg-cream/40'}`}/><Radio size={14}/>{on?'Live now':'Idle'}
@@ -16,4 +16,5 @@ return(<section id="how" className="mx-auto max-w-3xl px-6 py-20"><h2 className=
 <ol className="mt-8 space-y-5">{s.map(([a,b],i)=><li key={a}><p className="font-medium text-amber">{i+1}. {a}</p><p className="text-cream/70">{b}</p></li>)}</ol></section>)}
 export function Footer(){return(<footer className="px-6 pb-40 pt-16 text-center text-sm text-cream/70">
 <p>Designed &amp; Developed by <a className="text-amber underline" href="https://salupghimire.com.np" target="_blank" rel="noreferrer">Salup Ghimire</a></p>
-<p className="mt-2">© {new Date().getFullYear()} SAFAR. Original design and code. Music plays through YouTube; videos belong to their owners.</p></footer>)}
+<p className="mt-2">Â© {new Date().getFullYear()} SAFAR. Original design and code. Music plays through YouTube; videos belong to their owners.</p></footer>)}
+

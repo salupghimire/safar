@@ -1,4 +1,4 @@
-import {motion} from 'framer-motion'
+import {useState} from 'react'; import {motion} from 'framer-motion'
 const W=(x)=><g key={x}><circle cx={x} cy="94" r="14" fill="#0a0a0f"/><circle cx={x} cy="94" r="5" fill="#c9a45c"/></g>
 const L=(x,y)=><circle cx={x} cy={y} r="6" fill="#fff6cf"/>
 const RIDES={
@@ -20,10 +20,12 @@ const THEMES={
  bike:{sky:'linear-gradient(#1a1030,#5a2a4a 45%,#e08a3c 85%)',h1:'#2a1630',h2:'#1b0f22',dhaba:0,trucks:0,
   back:<circle cx="300" cy="400" r="76" fill="#ffd27a" opacity=".9"/>,
   extra:<g fill="#120a1a"><path d="M0 540 Q300 505 600 540 T1200 530 V545 H0Z"/></g>}}
-export default function Hero({onStart,vehicle,riding}){const T=THEMES[vehicle]||THEMES.bus;return(
+export default function Hero({onStart,vehicle,riding}){const T=THEMES[vehicle]||THEMES.bus,[photo,setPhoto]=useState(false);return(
 <section id="top" className="relative min-h-[92vh] overflow-hidden bg-night">
 <div key={"sky"+vehicle} className="scene-in absolute inset-0" style={{background:T.sky}} aria-hidden="true"/>
-<svg key={vehicle} className="scene-in absolute inset-0 h-full w-full" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<img src="./images/hero-night-highway-1600.jpg" srcSet="./images/hero-night-highway-800.jpg 800w, ./images/hero-night-highway-1600.jpg 1600w" sizes="100vw" alt="" fetchpriority="high" decoding="async" onLoad={()=>setPhoto(true)} onError={e=>{e.currentTarget.style.display='none'}} aria-hidden="true" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${photo?'opacity-100':'opacity-0'}`}/>
+{photo&&<><div className="absolute inset-0" style={{background:T.sky,opacity:.4}} aria-hidden="true"/><div className="absolute inset-0 bg-gradient-to-t from-night via-night/40 to-night/30" aria-hidden="true"/></>}
+<svg key={vehicle} className={`scene-in absolute inset-0 h-full w-full ${photo?'hidden':''}`} viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs><radialGradient id="glow"><stop offset="0" stopColor="#f2a33a" stopOpacity=".75"/><stop offset="1" stopColor="#f2a33a" stopOpacity="0"/></radialGradient></defs>
 {[...Array(40)].map((_,i)=><circle key={i} cx={(i*97)%1200} cy={(i*53)%260} r={i%5?0.8:1.4} fill="#f6ecd8" opacity=".6"/>)}
 {T.back}<path d="M0 470 L160 340 L300 440 L480 300 L660 450 L840 330 L1020 440 L1200 360 V700 H0Z" fill={T.h1}/>
@@ -35,9 +37,8 @@ export default function Hero({onStart,vehicle,riding}){const T=THEMES[vehicle]||
 <rect x="18" y="38" width="38" height="34" fill="#f2a33a"/><rect x="72" y="38" width="38" height="34" fill="#f2a33a"/><rect x="126" y="38" width="38" height="34" fill="#f6ecd8"/>
 <text x="38" y="-8" fontSize="18" fill="#f6ecd8" fontFamily="Fraunces,serif">DHABA</text></g>
 <g fill="#1b1d25" transform="translate(1010 480)" opacity={T.trucks}><rect width="110" height="52" rx="4"/><rect x="-34" y="14" width="34" height="38" rx="4"/><circle cx="14" cy="56" r="10"/><circle cx="90" cy="56" r="10"/></g>
-<g fill="#1b1d25" transform="translate(700 500)" opacity={T.trucks}><rect width="90" height="42" rx="4"/><rect x="-28" y="12" width="28" height="30" rx="4"/><circle cx="12" cy="46" r="9"/><circle cx="72" cy="46" r="9"/></g></svg>
-<div className="bus absolute bottom-[19%] left-0 w-[260px] md:w-[340px]" style={{animationPlayState:riding?'running':'paused'}} aria-hidden="true">
-<svg viewBox="0 0 340 120" key={vehicle}><path d="M330 60 L520 20 V100 L330 90Z" fill="#f2a33a" opacity=".18"/>{RIDES[vehicle]||RIDES.bus}</svg></div>
+<g fill="#1b1d25" transform="translate(700 500)" opacity={T.trucks}><rect width="90" height="42" rx="4"/><rect x="-28" y="12" width="28" height="30" rx="4"/><circle cx="12" cy="46" r="9"/><circle cx="72" cy="46" r="9"/></g><g style={{animation:'driveSvg 28s linear infinite',animationPlayState:riding?'running':'paused'}}><g key={vehicle} transform="translate(0 592) scale(.95)"><path d="M330 60 L520 20 V100 L330 90Z" fill="#f2a33a" opacity=".18"/>{RIDES[vehicle]||RIDES.bus}</g></g>
+</svg>
 <div className="relative z-10 mx-auto flex min-h-[92vh] max-w-5xl flex-col justify-end px-6 pb-24 pt-32">
 <motion.h1 initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:1}} className="font-display text-7xl tracking-wide md:text-9xl">SAFAR</motion.h1>
 <p className="mt-3 max-w-md font-display text-xl text-gold md:text-2xl">Some roads lead us back home.</p>
