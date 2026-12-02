@@ -1,6 +1,11 @@
 @tailwind base;@tailwind components;@tailwind utilities;
+:root{--c-night:10 14 31;--c-char:20 26 51;--c-amber:255 181 71;--c-cream:255 243 224;--c-maroon:123 30 58;--c-gold:232 184 109}
+.light{--c-night:255 248 236;--c-char:255 255 255;--c-amber:240 150 20;--c-cream:22 27 52;--c-maroon:123 30 58;--c-gold:140 90 12}
+.light #top,.light .keep-dark{--c-night:10 14 31;--c-char:20 26 51;--c-amber:255 181 71;--c-cream:255 243 224;--c-gold:232 184 109}
+.light .bg-amber{color:#1a1020}.light #top .bg-amber,.light .keep-dark .bg-amber{color:#0a0e1f}
+html{transition:background-color .3s}
 body{@apply bg-night text-cream font-body antialiased}
-:focus-visible{outline:2px solid #f2a33a;outline-offset:3px}
+:focus-visible{outline:2px solid #ffb547;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @keyframes pulseDot{0%,100%{opacity:1}50%{opacity:.35}} .live-dot{animation:pulseDot 1.6s infinite}
 @keyframes drive{from{transform:translateX(-30%)}to{transform:translateX(130%)}} .bus{animation:drive 26s linear infinite}
@@ -9,3 +14,28 @@ html,body{overflow-x:hidden;max-width:100%}button,select,a{touch-action:manipula
 @keyframes driveSvg{from{transform:translateX(-420px)}to{transform:translateX(1500px)}}
 .kb-guide{display:none}.touch-ctl{display:flex}
 @media (hover:hover) and (pointer:fine){.kb-guide{display:flex}.touch-ctl{display:none}}
+html{scroll-behavior:smooth}section[id]{scroll-margin-top:5rem}::selection{background:#ffb547;color:#0a0e1f}h2{letter-spacing:.01em}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background-image:radial-gradient(900px 500px at 85% -5%,rgba(255,181,71,.10),transparent 60%),radial-gradient(800px 500px at -10% 25%,rgba(123,30,58,.22),transparent 60%);background-attachment:fixed}
+@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.12) translate3d(-1.5%,-1%,0)}}.kenburns{animation:kb 30s ease-in-out infinite alternate;will-change:transform}
+@keyframes glowShift{from{opacity:.55;transform:translate3d(0,0,0)}to{opacity:1;transform:translate3d(-2%,1%,0)}}
+.hero-glow{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 40% at 72% 82%,rgba(255,181,71,.22),transparent 70%),radial-gradient(50% 45% at 12% 18%,rgba(123,30,58,.38),transparent 70%);animation:glowShift 12s ease-in-out infinite alternate}
+/* boarding intro (driver gets into the vehicle) */
+@keyframes bdFig{0%{transform:translate(var(--x0),0) scale(1,1);opacity:1}35%,50%{transform:translate(var(--xs),0) scale(1,1)}60%{transform:translate(var(--xm),var(--ym)) scale(1,var(--sm))}70%{transform:translate(var(--xe),var(--ye)) scale(1,var(--se));opacity:1}74%,100%{transform:translate(var(--xe),var(--ye)) scale(1,var(--se));opacity:var(--ghost)}}
+.bd-fig{animation:bdFig 3.4s linear both}
+@keyframes bdDoor{0%,35%{transform:scaleX(1)}50%,70%{transform:scaleX(.26)}86%,100%{transform:scaleX(1)}}
+.bd-door{transform-box:fill-box;transform-origin:100% 50%;animation:bdDoor 3.4s ease-in-out both}
+@keyframes bdHead{0%,78%{opacity:0}90%,100%{opacity:1}}.bd-head{animation:bdHead 3.4s both}
+@keyframes bdGlow{0%,82%{opacity:0}92%{opacity:.95}100%{opacity:.65}}.bd-glow{animation:bdGlow 3.4s both}
+@keyframes bdSwing{from{transform:rotate(26deg)}to{transform:rotate(-26deg)}}
+.bd-leg{transform-box:fill-box;transform-origin:50% 0;animation:bdSwing .4s ease-in-out 3 alternate both}.bd-leg.b{animation-direction:alternate-reverse}
+.glass{background:rgba(10,14,31,.55);border:1px solid rgba(255,243,224,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#top h1{filter:drop-shadow(0 8px 30px rgba(0,0,0,.55))}
+.safar-title{background:linear-gradient(100deg,#fff3e0 0%,#ffb547 35%,#fff3e0 55%,#e8b86d 80%,#fff3e0 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:-220% 0}}
+.embers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.embers span{position:absolute;bottom:-10px;width:4px;height:4px;border-radius:50%;background:#ffb547;box-shadow:0 0 10px 2px rgba(255,181,71,.7);opacity:0;animation:rise linear infinite}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}100%{transform:translate(30px,-90vh);opacity:0}}
+@keyframes dash{to{stroke-dashoffset:-64}}.road-run{animation:dash .9s linear infinite}
+.scroll-cue::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:#ffb547;animation:cue 1.6s ease-in-out infinite}.scroll-cue{position:relative}
+@keyframes cue{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(12px)}}

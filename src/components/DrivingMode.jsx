@@ -9,7 +9,7 @@ export default function DrivingMode({p,vehicle,vol,setVol,muted,setMuted,onClose
   return()=>{dead=true;document.removeEventListener('visibilitychange',vis);lock.current?.release?.();lock.current=null}},[ok])
  const v=vehicles.find(x=>x.id===vehicle)||vehicles[1]
  const Big=({l,f,children,main})=><button aria-label={l} onClick={f} className={`flex items-center justify-center rounded-full transition active:scale-95 ${main?'h-24 w-24 bg-amber text-night sm:h-32 sm:w-32':'h-16 w-16 border sm:h-20 sm:w-20 border border-gold/50 hover:bg-cream/10'}`}>{children}</button>
- return(<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} role="dialog" aria-modal="true" aria-label="Driving Mode" className="fixed inset-0 z-[70] flex flex-col bg-night p-6">
+ return(<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} role="dialog" aria-modal="true" aria-label="Driving Mode" className="keep-dark fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-night p-4 sm:p-6">
  <button onClick={onClose} className="flex w-fit items-center gap-2 self-end rounded-full border border-gold/50 px-5 py-3 text-lg"><X size={22}/>Exit</button>
  {!ok?<div className="m-auto max-w-md text-center"><h2 className="font-display text-3xl">Before you start</h2>
  <p className="mt-4 text-cream/80">Set up Driving Mode while parked, or let a passenger use it. Never browse, tap or type while the vehicle is moving. Driving Mode does not make using a screen while driving safe or legal.</p>

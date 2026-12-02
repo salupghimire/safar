@@ -1,4 +1,11 @@
 # Changelog
+## 3.0
+- New physics-based 3D driving simulator (`src/sim/`): continuous procedural highway with curves, hills, banked turns, guardrails, bridges, tunnels, dhabas, lamps and signs; per-vehicle physics (mass, tyres, power, gearing, suspension, weight transfer, regen, lean); wheels always on the real ground; collisions with traffic, obstacles and guardrails
+- Real 3D cabins for all five vehicles (steering wheel that turns, speedometer/RPM needles, gear display, mirrors, wipers, lights) plus a smooth chase camera; switching cameras never resets the vehicle
+- Weather (clear/rain/fog) and time of day (night/dusk/day) in the driving view
+- Switching language while music plays now switches the songs too; choose which of your own playlists plays (and name them)
+- Landing page: photo chain (your own file, then an Unsplash night-road photo, then the illustration); UI polish (navigation, How-to cards, smooth scrolling)
+- Tests: `npm test` runs controls, physics and a headless run of the whole 3D engine
 ## 2.2
 - New real-time 3D driving view (three.js), now the default driver view: all five vehicles are modelled in 3D (wheels that spin, front wheels that steer, body lean and pitch, working brake lights and headlights, shadows and reflections), with an angled third-person chase camera that follows smoothly and pulls back with speed. It uses the same movement model, keyboard and touch controls as before. Cabin view and Road view are still available from the view button, and the app falls back to them if WebGL is unavailable
 - Added the `three` dependency (loaded only when the driver view opens)

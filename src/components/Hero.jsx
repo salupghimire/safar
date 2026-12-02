@@ -1,4 +1,4 @@
-import {useState} from 'react'; import {motion} from 'framer-motion'
+import {useEffect,useState,lazy,Suspense} from 'react'; import {motion} from 'framer-motion'
 const W=(x)=><g key={x}><circle cx={x} cy="94" r="14" fill="#0a0a0f"/><circle cx={x} cy="94" r="5" fill="#c9a45c"/></g>
 const L=(x,y)=><circle cx={x} cy={y} r="6" fill="#fff6cf"/>
 const RIDES={
@@ -20,26 +20,40 @@ const THEMES={
  bike:{sky:'linear-gradient(#1a1030,#5a2a4a 45%,#e08a3c 85%)',h1:'#2a1630',h2:'#1b0f22',dhaba:0,trucks:0,
   back:<circle cx="300" cy="400" r="76" fill="#ffd27a" opacity=".9"/>,
   extra:<g fill="#120a1a"><path d="M0 540 Q300 505 600 540 T1200 530 V545 H0Z"/></g>}}
-export default function Hero({onStart,vehicle,riding}){const T=THEMES[vehicle]||THEMES.bus,[photo,setPhoto]=useState(false);return(
-<section id="top" className="relative min-h-[92vh] overflow-hidden bg-night">
+const HeroVehicle=lazy(()=>import('./HeroVehicle.jsx'))
+export default function Hero({onStart,vehicle,setVehicle,vehicles,riding,lang,setLang,languages}){
+const T=THEMES[vehicle]||THEMES.bus,[chosen,setChosen]=useState(false)
+useEffect(()=>{if(riding)setChosen(true)},[riding])
+const pick=id=>{setChosen(true);setVehicle&&setVehicle(id)},label=(vehicles||[]).find(v=>v.id===vehicle)?.label
+return(
+<section id="top" className="relative min-h-[100svh] overflow-hidden bg-night">
 <div key={"sky"+vehicle} className="scene-in absolute inset-0" style={{background:T.sky}} aria-hidden="true"/>
-<img src="./images/hero-night-highway-1600.jpg" srcSet="./images/hero-night-highway-800.jpg 800w, ./images/hero-night-highway-1600.jpg 1600w" sizes="100vw" alt="" fetchpriority="high" decoding="async" onLoad={()=>setPhoto(true)} onError={e=>{e.currentTarget.style.display='none'}} aria-hidden="true" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${photo?'opacity-100':'opacity-0'}`}/>
-{photo&&<><div className="absolute inset-0" style={{background:T.sky,opacity:.4}} aria-hidden="true"/><div className="absolute inset-0 bg-gradient-to-t from-night via-night/40 to-night/30" aria-hidden="true"/></>}
-<svg key={vehicle} className={`scene-in absolute inset-0 h-full w-full ${photo?'hidden':''}`} viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<svg key={vehicle} className={`scene-in absolute inset-0 h-full w-full`} viewBox="0 0 1200 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs><radialGradient id="glow"><stop offset="0" stopColor="#f2a33a" stopOpacity=".75"/><stop offset="1" stopColor="#f2a33a" stopOpacity="0"/></radialGradient></defs>
 {[...Array(40)].map((_,i)=><circle key={i} cx={(i*97)%1200} cy={(i*53)%260} r={i%5?0.8:1.4} fill="#f6ecd8" opacity=".6"/>)}
 {T.back}<path d="M0 470 L160 340 L300 440 L480 300 L660 450 L840 330 L1020 440 L1200 360 V700 H0Z" fill={T.h1}/>
 <path d="M0 520 L220 430 L420 500 L640 410 L900 510 L1200 440 V700 H0Z" fill={T.h2}/>
 <rect y="540" width="1200" height="160" fill="#14161c"/>{T.extra}<rect y="536" width="1200" height="6" fill="#1e222c"/>
-<g stroke="#c9a45c" strokeWidth="3" strokeDasharray="36 28" opacity=".7"><line x1="0" y1="620" x2="1200" y2="620"/></g>
+<g stroke="#c9a45c" strokeWidth="3" strokeDasharray="36 28" opacity=".7"><line className="road-run" x1="0" y1="620" x2="1200" y2="620"/></g>
 <g transform="translate(820 430)" opacity={T.dhaba}><circle cx="90" cy="60" r="150" fill="url(#glow)"/>
 <rect width="180" height="100" y="10" fill="#2a1c17"/><path d="M-10 10 L90 -45 L190 10Z" fill="#5f2118"/>
 <rect x="18" y="38" width="38" height="34" fill="#f2a33a"/><rect x="72" y="38" width="38" height="34" fill="#f2a33a"/><rect x="126" y="38" width="38" height="34" fill="#f6ecd8"/>
 <text x="38" y="-8" fontSize="18" fill="#f6ecd8" fontFamily="Fraunces,serif">DHABA</text></g>
 <g fill="#1b1d25" transform="translate(1010 480)" opacity={T.trucks}><rect width="110" height="52" rx="4"/><rect x="-34" y="14" width="34" height="38" rx="4"/><circle cx="14" cy="56" r="10"/><circle cx="90" cy="56" r="10"/></g>
-<g fill="#1b1d25" transform="translate(700 500)" opacity={T.trucks}><rect width="90" height="42" rx="4"/><rect x="-28" y="12" width="28" height="30" rx="4"/><circle cx="12" cy="46" r="9"/><circle cx="72" cy="46" r="9"/></g><g style={{animation:'driveSvg 28s linear infinite',animationPlayState:riding?'running':'paused'}}><g key={vehicle} transform="translate(0 592) scale(.95)"><path d="M330 60 L520 20 V100 L330 90Z" fill="#f2a33a" opacity=".18"/>{RIDES[vehicle]||RIDES.bus}</g></g>
+<g fill="#1b1d25" transform="translate(700 500)" opacity={T.trucks}><rect width="90" height="42" rx="4"/><rect x="-28" y="12" width="28" height="30" rx="4"/><circle cx="12" cy="46" r="9"/><circle cx="72" cy="46" r="9"/></g><g style={{animation:'driveSvg 28s linear infinite',animationPlayState:riding?'running':'paused'}} opacity={chosen?0:1}><g key={vehicle} transform="translate(0 592) scale(.95)"><path d="M330 60 L520 20 V100 L330 90Z" fill="#f2a33a" opacity=".18"/>{RIDES[vehicle]||RIDES.bus}</g></g>
 </svg>
-<div className="relative z-10 mx-auto flex min-h-[92vh] max-w-5xl flex-col justify-end px-6 pb-24 pt-32">
-<motion.h1 initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:1}} className="font-display text-7xl tracking-wide md:text-9xl">SAFAR</motion.h1>
-<p className="mt-3 max-w-md font-display text-xl text-gold md:text-2xl">Some roads lead us back home.</p>
-<button onClick={onStart} className="mt-8 w-fit rounded-full bg-amber px-7 py-3 font-medium text-night transition hover:bg-cream">Start the journey</button></div></section>)}
+<div className="embers" aria-hidden="true">{[...Array(16)].map((_,i)=><span key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i*0.7)%9}s`,animationDuration:`${7+(i%5)*2}s`}}/>)}</div>
+<div className="hero-glow" aria-hidden="true"/>
+<div className="absolute inset-0 bg-gradient-to-r from-night/85 via-night/25 to-transparent" aria-hidden="true"/>
+<div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-night to-transparent" aria-hidden="true"/>
+{chosen&&<div className="pointer-events-none absolute bottom-0 right-0 z-[5] h-[52%] w-full md:h-[90%] md:w-[64%]"><Suspense fallback={null}><HeroVehicle key={vehicle} kind={vehicle}/></Suspense></div>}
+<div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-center px-6 pb-20 pt-32">
+<motion.p initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} transition={{duration:.8}} className="glass w-fit rounded-full px-4 py-1.5 text-xs uppercase tracking-[.3em] text-gold">Old songs · Poetry · The road home</motion.p>
+<motion.h1 initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.1}} className="safar-title mt-5 font-display text-8xl leading-none tracking-wide md:text-[11rem]">SAFAR</motion.h1>
+<motion.p initial={{opacity:0}} animate={{opacity:1}} transition={{duration:1,delay:.4}} className="mt-4 max-w-md font-display text-xl text-gold md:text-3xl">Some roads lead us back home.</motion.p>
+<div role="group" aria-label="Choose your vehicle" className="glass mt-9 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-full p-1.5"><span className="px-3 text-xs uppercase tracking-widest text-cream/60">{chosen?'Riding':'Choose your ride'}</span>{(vehicles||[]).map(v=><button key={v.id} onClick={()=>pick(v.id)} aria-pressed={chosen&&vehicle===v.id} className={`rounded-full px-4 py-1.5 text-sm transition ${chosen&&vehicle===v.id?'bg-cream text-night':'text-cream/80 hover:bg-cream/15'}`}>{v.label}</button>)}</div>
+{!chosen&&<p className="live-dot mt-3 text-sm text-cream/60">Pick a vehicle and it rolls onto the road ↑</p>}
+<div className="mt-6 flex flex-wrap items-center gap-4"><button onClick={onStart} className="w-fit rounded-full bg-amber px-8 py-3.5 text-lg font-semibold text-night shadow-lg shadow-amber/30 transition hover:scale-105 hover:bg-cream">Start the journey</button>{chosen&&label&&<span className="text-sm text-cream/60">{label} · move your mouse, it follows</span>}</div>
+<div role="group" aria-label="Song language" className="mt-5 flex flex-wrap gap-2">{(languages||[]).map(l=><button key={l} onClick={()=>setLang&&setLang(l)} aria-pressed={lang===l} className={`rounded-full border px-4 py-1.5 text-sm transition ${lang===l?'border-amber bg-amber text-night':'border-cream/25 bg-night/40 backdrop-blur-md hover:bg-cream/15'}`}>{l}</button>)}</div></div>
+<a href="#poetry" aria-label="Scroll down" className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 text-cream/50 md:block"><span className="scroll-cue block h-9 w-5 rounded-full border border-cream/40"/></a>
+</section>)}
