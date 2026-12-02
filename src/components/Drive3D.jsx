@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
 import * as THREE from 'three'
-import {createDriveEngine} from '../sim/driveEngine.js'
+import {createDriveEngine} from '../sim/driveEngine.js'; import Gauges from './Gauges.jsx'; import {load,save,track,loadGarage,DASH} from '../game/progress.js'
 // Thin React wrapper: owns the WebGL renderer + canvas, runs the loop, mirrors engine state into the HUD.
 export default function Drive3D({vehicle,view,input,titleRef,tod,weather,onFail}){
- const host=useRef(null),eng=useRef(null),flash=useRef(null),viewRef=useRef(view),[hud,setHud]=useState({kmh:0,gear:'-',left:6,hits:0,note:''})
- viewRef.current=view
+ const host=useRef(null),eng=useRef(null),flash=useRef(null),viewRef=useRef(view),tr=useRef({p:load(),prev:null,n:0}),garage=useRef(loadGarage()),[toast,setToast]=useState(''),[score,setScore]=useState(0),[hud,setHud]=useState({kmh:0,gear:'-',left:6,hits:0,note:'',boost:0,ready:false,cd:20,fuel:100,refueling:false,pickups:0,pickMsg:'',pick:null})
+ viewRef.current=view;const refuel=()=>eng.current&&eng.current.refuel()
  useEffect(()=>{
   const el=host.current;let renderer,raf,iv,dead=false,ro
   try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){onFail&&onFail();return}
@@ -18,14 +18,18 @@ export default function Drive3D({vehicle,view,input,titleRef,tod,weather,onFail}
    ;[['#ffe0a0',[30,12,-20]],['#9fc4ff',[-30,18,10]],['#ff5a3a',[0,8,40]],['#ffffff',[0,45,0]]].forEach(([col,p])=>{const b=new THREE.Mesh(new THREE.BoxGeometry(14,3,3),new THREE.MeshBasicMaterial({color:c(col,5)}));b.position.set(...p);b.lookAt(0,0,0);es.add(b)})
    const rt=pm.fromScene(es,.04);pm.dispose();return rt.texture}
   let engine
-  try{engine=createDriveEngine({renderer,kind:vehicle,input,getTitle:()=>(titleRef&&titleRef.current)||'',quality:low?0.5:1,view:viewRef.current,reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,makeEnv});eng.current=engine;engine.setConditions({tod,weather})}
+  try{engine=createDriveEngine({renderer,kind:vehicle,paint:garage.current.paint[vehicle],input,getTitle:()=>(titleRef&&titleRef.current)||'',quality:low?0.5:1,view:viewRef.current,reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,makeEnv});eng.current=engine;engine.setConditions({tod,weather})}
   catch(e){console.error('SAFAR 3D failed, using 2D view',e);renderer.dispose();cv.remove();fail();return}
   ro=new ResizeObserver(()=>{const r=el.getBoundingClientRect();if(r.width&&r.height){renderer.setSize(r.width,r.height,false);engine.resize(r.width,r.height)}});ro.observe(el)
   const loop=(t)=>{if(dead)return;try{engine.frame(t)}catch(e){console.error(e);fail();return}if(flash.current)flash.current.style.opacity=String(engine.state.flash*.5);raf=requestAnimationFrame(loop)}
-  raf=requestAnimationFrame(loop);iv=setInterval(()=>setHud(engine.hud()),250)
-  return()=>{dead=true;cancelAnimationFrame(raf);clearInterval(iv);ro&&ro.disconnect();eng.current=null;try{engine.dispose()}catch{}renderer.dispose();renderer.forceContextLoss&&renderer.forceContextLoss();cv.remove()}},[vehicle])
+  raf=requestAnimationFrame(loop);iv=setInterval(()=>{const h=engine.hud();setHud(h);const T=tr.current,fresh=track(T.p,T.prev,h);T.prev=h;setScore(T.p.score);if(fresh.length){save(T.p);setToast(`🏅 Mission complete: ${fresh[0].title} - badge “${fresh[0].badge}”`);setTimeout(()=>setToast(''),4500)}else if(++T.n%20===0)save(T.p)},250)
+  return()=>{save(tr.current.p);tr.current.prev=null;dead=true;cancelAnimationFrame(raf);clearInterval(iv);ro&&ro.disconnect();eng.current=null;try{engine.dispose()}catch{}renderer.dispose();renderer.forceContextLoss&&renderer.forceContextLoss();cv.remove()}},[vehicle])
  useEffect(()=>{eng.current&&eng.current.setView(view)},[view])
  useEffect(()=>{eng.current&&eng.current.setConditions({tod,weather})},[tod,weather])
+ useEffect(()=>{const k=e=>{if(e.code!=='KeyF'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t.tagName)))return;eng.current&&eng.current.refuel()};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k)},[])
  return(<div className="absolute inset-0"><div ref={host} className="absolute inset-0" role="img" aria-label="3D night highway. Drive with W, A, S, D and Space, or the on-screen controls."/>
  <div ref={flash} className="pointer-events-none absolute inset-0 bg-red-600 opacity-0"/>
- <div className="pointer-events-none absolute left-3 top-16 rounded-lg bg-night/70 px-3 py-2 text-xs sm:left-4"><p>{hud.kmh} km/h · gear {hud.gear} · Home in {hud.left.toFixed(1)} km · bumps {hud.hits}</p>{hud.note&&<p className="text-amber" role="status">{hud.note}</p>}<p className="text-[10px] text-cream/50">Simulated ride · not driving guidance</p></div></div>)}
+ <Gauges vehicle={vehicle} kmh={hud.kmh} rpm={hud.rpm||0} boost={hud.boost} ready={hud.ready} lights={tod!=='day'} accent={DASH[garage.current.dash]||DASH.amber}/>
+ <div className="pointer-events-none absolute left-3 top-16 max-w-[calc(100%-7.5rem)] rounded-lg bg-night/70 px-3 py-2 text-xs sm:left-4 sm:max-w-sm"><p>{hud.kmh} km/h · gear {hud.gear} · Home in {hud.left.toFixed(1)} km · bumps {hud.hits} · score {score}</p><p className="text-gold">{hud.boost>0?`⚡ BOOST ${hud.boost}s`:hud.ready?'⚡ Boost ready - Shift / B / Boost button':`Boost ready in ${hud.cd}s`}</p>{hud.pick&&<p style={{color:'#8fd16a'}}>🟢 {hud.pick.state==='waiting'?`Passenger boarding… ${hud.pick.wait}s`:`Passenger pickup in ${hud.pick.dist} m${vehicle==='bike'?' - ride through':''}`}</p>}
+ <div className="pointer-events-auto mt-1.5 flex items-center gap-2"><span aria-hidden="true">{vehicle==='ev'?'⚡':'⛽'}</span><div className="h-1.5 w-16 overflow-hidden rounded-full bg-cream/20 sm:w-24" role="img" aria-label={`${vehicle==='ev'?'Battery':'Fuel'} ${hud.fuel} percent`}><div className="h-full rounded-full transition-all" style={{width:`${hud.fuel}%`,background:hud.fuel<=20?'#ff5a3a':'#8fd16a'}}/></div><span className="tabular-nums">{hud.fuel}%</span><button onClick={refuel} aria-pressed={hud.refueling} className="rounded-full bg-amber px-3 py-1 text-[11px] font-semibold text-night">{hud.refueling?'Refuelling…':vehicle==='ev'?'Charge (F)':'Refuel (F)'}</button></div>
+ {hud.note&&<p className="text-amber" role="status">{hud.note}</p>}<p className="text-[10px] text-cream/50">Simulated ride · not driving guidance</p></div>{hud.pickMsg&&<p role="status" className="pointer-events-none absolute inset-x-4 top-[9.5rem] mx-auto w-fit max-w-sm rounded-2xl border border-[#2ee06a]/60 bg-night/85 px-4 py-2 text-center text-sm text-cream sm:top-40">{hud.pickMsg}</p>}{hud.pick&&hud.pick.state==='waiting'&&<div className="pointer-events-none absolute inset-x-0 top-1/3 grid place-items-center px-4"><p className="rounded-full px-6 py-2 text-center font-display text-xl text-night shadow-lg sm:text-2xl" style={{background:'#2ee06a'}}>Passenger boarding… {hud.pick.wait}</p></div>}{toast&&<p role="status" className="pointer-events-none absolute inset-x-4 top-28 mx-auto w-fit max-w-sm rounded-full bg-amber px-4 py-2 text-center text-sm font-semibold text-night">{toast}</p>}</div>)}

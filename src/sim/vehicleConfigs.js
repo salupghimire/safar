@@ -20,7 +20,7 @@ export const CONFIGS = {
     engine: { type: 'ice', tmax: 400, idle: 800, red: 5500, up: 4600, down: 1700, gears: [4.2, 2.5, 1.7, 1.3, 1.0, 0.8], final: 3.9, eff: 0.9, brake: 280 },
     cdA: 0.9, crr: 0.012, brakeG: 0.8, regen: 0, susp: { f: 1.1, zeta: 0.3, travel: 0.25 }, cruise: kmh(70), vmax: kmh(120), reverse: 4.5, cameraBack: 10.5 },
   bike: { kind: 'bike', label: 'Motorcycle', mass: 290, L: 2.1, W: 0.8, H: 1.55, a: 0.7, b: 0.75, track: 0, rW: 0.32, hcg: 0.62, hRest: 0.3,
-    drive: 'rwd', yd: 6, loadExp: 0.15, cal: 14, mu: 1.1, lock: 0.45, steerRate: 2.4, steerRatio: 6, latRate: 2.2, v0: 16, lean: true,
+    drive: 'rwd', yd: 6, loadExp: 0.15, cal: 14, mu: 1.1, lock: 0.45, steerRate: 2.4, steerRatio: 6, latRate: 3.6, v0: 16, lean: true,
     engine: { type: 'ice', tmax: 110, idle: 1200, red: 11000, up: 9500, down: 4200, gears: [11.0, 7.6, 5.6, 4.6, 3.9, 3.4], final: 1.0, eff: 0.9, brake: 25 },
     cdA: 0.4, crr: 0.014, brakeG: 0.72, regen: 0, susp: { f: 1.6, zeta: 0.6, travel: 0.12 }, cruise: kmh(80), vmax: kmh(120), reverse: 3, cameraBack: 7 },
 }

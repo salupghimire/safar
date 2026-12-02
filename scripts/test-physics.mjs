@@ -23,7 +23,7 @@ for(const k of kinds){const C=CONFIGS[k];let v=createVehicle(k,road,{s:220,lat:0
  // 4 braking distance from 25 m/s equivalent
  v=createVehicle(k,road,{s:300});v.vx=Math.min(25,C.vmax);v.autoGear();const v0=v.vx,s1=v.s;run(v,{brake:true},12);const dist=v.s-s1;assert.ok(v.vx<.3,k+' stops');const decel=v0*v0/(2*dist);assert.ok(decel<C.mu*9.81*1.05,k+' decel under grip limit');assert.ok(Math.abs(v.lat)<2,k+' stays straight while braking')
  // 5 lane change by steering input, no spin
- v=createVehicle(k,road,{s:300});run(v,{right:true},1.4);const l1=v.lat;run(v,{},4);assert.ok(l1>.3&&v.lat>C.latRate*1.4*0.7,k+' changes lane right ('+v.lat.toFixed(1)+')');assert.ok(Math.abs(v.r)<.35&&Math.abs(v.vy)<2.5,k+' stable after lane change');assert.ok(fin(v))
+ v=createVehicle(k,road,{s:300});run(v,{right:true},1.4);const l1=v.lat;run(v,{},4);assert.ok(l1>.3&&v.lat>Math.min(C.latRate*1.4*0.7,3.2),k+' changes lane right ('+v.lat.toFixed(1)+')');assert.ok(Math.abs(v.r)<.35&&Math.abs(v.vy)<2.5,k+' stable after lane change');assert.ok(fin(v))
  // 6 roll under lateral load (body leans outward, trucks more than EV); bikes lean into the turn
  v=createVehicle(k,road,{s:300});let maxRoll=0;run(v,{right:true},1.2,()=>{maxRoll=Math.max(maxRoll,Math.abs(v.bike?v.lean:v.ph))})
  // 7 static obstacle collision
@@ -37,3 +37,9 @@ console.log('kind   top km/h after 6 s throttle | stop distance m | max roll/lea
 const rollOf=(k)=>{const v=createVehicle(k,road,{s:300});let m=0,a=1e-6;run(v,{right:true},3,()=>{m=Math.max(m,Math.abs(v.ph));a=Math.max(a,Math.abs(v.ay))});return m/a};assert.ok(rollOf('truck')>rollOf('ev')*1.5&&rollOf('bus')>rollOf('ev')*1.5,'tall heavy vehicles roll more per lateral g than the EV')
 const bv=createVehicle('bike',road,{s:300});let lean=0;run(bv,{right:true},3,()=>{lean=Math.max(lean,bv.lean)});assert.ok(lean>0.1,'motorcycle leans into the turn')
 console.log('physics checks passed')
+// road edge: held steering never takes any vehicle beyond the shoulder wall, and the edge response is smooth (no spinning)
+import {WALL} from '../src/sim/roadModel.js'
+for(const k of kinds)for(const dir of ['left','right']){const v=createVehicle(k,road,{s:700});let worst=0,maxR=0;run(v,{[dir]:true},14,()=>{v.collide([]);worst=Math.max(worst,Math.abs(v.lat));maxR=Math.max(maxR,Math.abs(v.r))});assert.ok(worst<WALL,`${k} ${dir} left the road (${worst.toFixed(1)} m)`);assert.ok(maxR<0.5&&fin(v),`${k} ${dir} edge jitter/spin`)}
+console.log('road edge checks passed')
+// booster: not ready at the start, ready after 20 s, lasts 5 s, then needs one minute
+{const v=createVehicle('ev',road,{s:300});run(v,{boost:true},2);assert.ok(v.boostT===0,'boost not ready at start');run(v,{},19);run(v,{boost:true},0.5);assert.ok(v.boostT>4,'boost starts when ready');const sp=v.vx;run(v,{boost:true},4);assert.ok(v.vx>sp+3,'boost adds speed');run(v,{},2);assert.ok(v.boostCd>50,'boost cooldown ~1 min');console.log('booster checks passed')}

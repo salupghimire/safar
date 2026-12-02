@@ -2,8 +2,8 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 // One input object for keyboard, touch buttons AND phone tilt. Each source is tracked separately and merged,
 // so releasing one never cancels the other and nothing can stay "stuck".
 // input = {throttle,brake,slow,left,right, rev (reverse gear on/off), steer (-1..1 analog, from tilt)}
-const KEYS={KeyW:'throttle',ArrowUp:'throttle',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'slow',ArrowDown:'slow',Space:'brake'}
-const blank=()=>({throttle:false,left:false,right:false,slow:false,brake:false})
+const KEYS={KeyW:'throttle',ArrowUp:'throttle',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'slow',ArrowDown:'slow',Space:'brake',ShiftLeft:'boost',ShiftRight:'boost',KeyB:'boost'}
+const blank=()=>({throttle:false,left:false,right:false,slow:false,brake:false,boost:false})
 const typing=t=>!!t&&(t.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t.tagName))
 export default function useDriveInput(active=true){
  const input=useRef({...blank(),rev:false,steer:0}),kb=useRef(blank()),touch=useRef(blank()),binds=useRef({}),revRef=useRef(false),tilt=useRef(0),flipRef=useRef(1)

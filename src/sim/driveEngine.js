@@ -1,7 +1,7 @@
 // Ties the pieces together: fixed-step physics -> 3D world -> cameras. It only needs a renderer-like object
 // (render / setRenderTarget / domElement / toneMappingExposure), so it also runs headless in Node for tests.
 import * as THREE from 'three'
-import { createRoad } from './roadModel.js'
+import { createRoad, LANES } from './roadModel.js'
 import { createVehicle } from './vehiclePhysics.js'
 import { CONFIGS } from './vehicleConfigs.js'
 import { createWorld } from './world3d.js'
@@ -11,12 +11,12 @@ import { shadowTexture } from './textures.js'
 const STEP = 1 / 120
 const CAM = { truck: { h: 6.4, side: 3.2, look: 1.8 }, bus: { h: 7.0, side: 3.4, look: 2.0 }, ev: { h: 3.7, side: 2.3, look: 0.9 }, suv: { h: 4.2, side: 2.5, look: 1.1 }, bike: { h: 2.9, side: 1.9, look: 1.0 } }
 const angDiff = (a) => Math.atan2(Math.sin(a), Math.cos(a))
-export function createDriveEngine({ renderer, kind, input, getTitle = () => '', quality = 1, view = 'chase', reduceMotion = false, makeEnv = null }) {
+export function createDriveEngine({ renderer, kind, paint, input, getTitle = () => '', quality = 1, view = 'chase', reduceMotion = false, makeEnv = null }) {
   const C = CONFIGS[kind], road = createRoad(11), world = createWorld({ road, kind, quality }), scene = world.scene, low = quality < 0.6
   const v = createVehicle(kind, road, { s: 220, lat: 0 }), bike = !!C.lean
   if (makeEnv) scene.environment = makeEnv(world)
   // ---- player model + cabin
-  const ext = buildExterior(kind), cabin = buildCabin(kind), pivot = new THREE.Group(); pivot.rotation.order = 'YXZ'
+  const ext = buildExterior(kind, paint ? { paint } : {}), cabin = buildCabin(kind), pivot = new THREE.Group(); pivot.rotation.order = 'YXZ'
   ext.root.position.y = -C.hRest; ext.root.add(cabin.group); pivot.add(ext.root); scene.add(pivot, ext.wheelsGroup)
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(C.W + 0.8, C.L + 0.8), new THREE.MeshBasicMaterial({ map: shadowTexture(), color: shadowTexture() ? '#ffffff' : '#000000', transparent: true, opacity: 0.55, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = -C.hRest + 0.03; pivot.add(blob)
   const spots = (bike ? [0] : [-1, 1]).map((sd) => { const l = new THREE.SpotLight(0xfff0cf, 1500, 90, 0.55, 0.55, 1.6); l.position.set(sd * C.W * 0.3, 0.85, -C.L / 2 + 0.2); l.target.position.set(sd * C.W * 0.3, 0, -C.L / 2 - 30); ext.root.add(l, l.target); return l })
@@ -28,6 +28,55 @@ export function createDriveEngine({ renderer, kind, input, getTitle = () => '', 
   const S = { view, t: 0, acc: 0, last: null, spawnT: 25, vehT: 3, maxVeh: 3 + Math.round(Math.random()), shake: 0, flash: 0, hits: 0, note: '', noteT: 0, base: v.s, arrive: 0, ys: v.yw, ch: { yaw: v.psi, pos: new THREE.Vector3(), look: new THREE.Vector3(), ready: false }, frameNo: 0, mirrorsOn: !low, speedAvg: 0, home: 6 }
   const tmpV = new THREE.Vector3(), tmpD = new THREE.Vector3(), tail = new THREE.Vector3()
   const cfgCam = CAM[kind]
+  // ---- fuel: the tank drains with distance; Refuel / Charge (key F) stops the vehicle, fills it, then it drives on
+  const FUEL_KM = { truck: 15, bus: 14, suv: 10, ev: 8, bike: 6 } // % of a full tank per km
+  const PICK_WAIT = 3 // seconds on the green spot (bikes do not wait)
+  Object.assign(S, { fuel: 100, refuelReq: false, lowWarned: false, lastS: v.s, pick: null, pickCd: 14, pickups: 0, pkMsg: '', pkMsgT: 0, pc: null, ph: false, fc: null, fh: false })
+  const spotG = new THREE.Group(), spotMat = new THREE.MeshBasicMaterial({ color: 0x2ee06a, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })
+  const spotM = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 7.5), spotMat); spotM.rotation.x = -Math.PI / 2; spotG.add(spotM); spotG.visible = false; scene.add(spotG)
+  const say = (t, sec = 4) => { S.pkMsg = t; S.pkMsgT = sec }
+  function startPickup() {
+    let s = v.s + 330 + Math.random() * 120, n = 0
+    while (road.railAt(s) && n++ < 16) s += 40
+    const lat = LANES.reduce((a, b) => (Math.abs(b - v.latT) < Math.abs(a - v.latT) ? b : a), LANES[1])
+    S.pick = { s, lat, state: 'ahead', t: 0 }
+    const f = road.frame(s), p = road.surface(s, lat)
+    spotG.position.set(p.x, p.y + 0.07, p.z); spotG.rotation.set(Math.atan(f.slope), -f.psi, -f.bank, 'YXZ'); spotG.visible = true
+    say(`Passenger waiting ${Math.round(s - v.s)} m ahead - ${bike ? 'ride through' : 'stop on'} the green spot`, 6)
+  }
+  function endPickup(msg, cd) { S.pick = null; S.pc = null; S.ph = false; spotG.visible = false; S.pickCd = cd; say(msg, 3.5) }
+  function updatePickup(dt) {
+    S.pc = null; S.ph = false
+    const P = S.pick
+    if (!P) { S.pickCd -= dt; if (S.pickCd <= 0) startPickup(); return }
+    const d = P.s - v.s, laneOk = Math.abs(v.lat - P.lat) < 2
+    spotMat.opacity = 0.42 + 0.14 * Math.sin(S.t * 4)
+    if (P.state === 'waiting') { S.ph = true; P.t += dt; if (P.t >= PICK_WAIT) { S.pickups++; endPickup('Passenger on board ✓ +200', 8) } return }
+    if (bike) { if (laneOk && Math.abs(d) < 3) { S.pickups++; endPickup('Passenger on board ✓ +200', 8) } else if (d < -5) endPickup('Passenger missed - the next one is coming', 4); return }
+    if (laneOk && d < 110 && d > -2 && !(input.current && input.current.throttle)) S.pc = Math.max(1.2, Math.sqrt(2 * 2.4 * Math.max(0, d - 0.8)))
+    if (laneOk && d < 2.5 && d > -3 && Math.abs(v.vx) < 1.6) { P.state = 'waiting'; P.t = 0; S.ph = true; S.pc = null; say('Passenger boarding…', PICK_WAIT) }
+    else if (d < -4) endPickup('Passenger missed - the next one is coming', 4)
+  }
+  function updateFuel(dt) {
+    S.fc = null; S.fh = false
+    const ds = v.s - S.lastS; S.lastS = v.s
+    if (ds > 0 && ds < 50) S.fuel = Math.max(0, S.fuel - ds * (FUEL_KM[kind] / 1000) * (v.boostT > 0 ? 2 : 1))
+    if (S.refuelReq) {
+      if (input.current && input.current.throttle) { S.refuelReq = false; S.note = 'Refuel cancelled'; S.noteT = 2 }
+      else if (v.vx > 0.8) S.fc = 0
+      else { S.fh = true; S.fuel = Math.min(100, S.fuel + 60 * dt); if (S.fuel >= 100) { S.refuelReq = false; S.fh = false; S.note = kind === 'ev' ? 'Fully charged ⚡' : 'Tank full ⛽'; S.noteT = 2.5 } }
+    }
+    if (S.fuel > 20) S.lowWarned = false
+    if (S.fuel <= 20 && S.fuel > 0 && !S.lowWarned) { S.lowWarned = true; S.note = kind === 'ev' ? 'Battery low - stop and charge' : 'Fuel low - stop and refuel'; S.noteT = 3 }
+    if (S.fuel <= 0 && !v.noFuel) { S.note = kind === 'ev' ? 'Battery empty - stop and charge' : 'Out of fuel - stop and refuel'; S.noteT = 4 }
+    v.noFuel = S.fuel <= 0
+  }
+  function applyHolds() { v.cap = S.pc == null ? S.fc : S.fc == null ? S.pc : Math.min(S.pc, S.fc); v.hold = !!(S.ph || S.fh) }
+  function refuel() {
+    if (S.refuelReq) { S.refuelReq = false; return }
+    if (S.fuel >= 99.5) { S.note = 'Already full'; S.noteT = 2; return }
+    S.refuelReq = true; S.note = 'Slowing down to refuel…'; S.noteT = 2
+  }
   const VEH = ['truck', 'bus', 'ev', 'suv', 'bike'] // other road users: only 3-4 vehicles at a time
   for (let i = 0; i < 3; i++) world.spawn(v.s, VEH[Math.floor(Math.random() * VEH.length)], 110 + i * 95)
   function applyView() {
@@ -85,10 +134,11 @@ export function createDriveEngine({ renderer, kind, input, getTitle = () => '', 
   }
   function frame(now) {
     if (S.last === null) S.last = now; const dt = Math.min(0.05, Math.max(0, (now - S.last) / 1000)); S.last = now; S.t += dt; S.acc += dt; S.frameNo++
+    updatePickup(dt); updateFuel(dt); applyHolds()
     physics()
     S.vehT -= dt; if (S.vehT <= 0) { S.vehT = 2 + Math.random() * 3; if (world.traffic.filter((e) => !e.static).length < S.maxVeh) world.spawn(v.s, VEH[Math.floor(Math.random() * VEH.length)]) }
     S.spawnT -= dt; if (S.spawnT <= 0) { S.spawnT = 20 + Math.random() * 10; world.spawn(v.s, Math.random() < 0.5 ? 'rock' : 'cone') } // rare road debris
-    S.shake = Math.max(0, S.shake - dt * 2.5); S.flash = Math.max(0, S.flash - dt * 2); S.noteT = Math.max(0, S.noteT - dt); if (S.noteT === 0) S.note = ''
+    S.shake = Math.max(0, S.shake - dt * 2.5); S.flash = Math.max(0, S.flash - dt * 2); S.noteT = Math.max(0, S.noteT - dt); S.pkMsgT = Math.max(0, S.pkMsgT - dt); if (S.noteT === 0) S.note = ''
     const km = (v.s - S.base) / 1000; if (km >= S.home && !S.arrive) { S.arrive = 4; S.note = 'घर पुग्यो — Welcome home ❤'; S.noteT = 4 } if (S.arrive > 0) { S.arrive -= dt; if (S.arrive <= 0) S.base = v.s }
     syncPlayer(); pivot.updateMatrixWorld(true)
     const out = v.out(); updateCabin(cabin.parts, out, S.t, { rain: world.state.rain, lateral: v.ay / 6, pitch: v.th, bump: Math.min(1, Math.abs(v.vh) * 3), title: getTitle(), mode: S.view === 'chase' ? 'CHASE' : 'CABIN' })
@@ -106,7 +156,7 @@ export function createDriveEngine({ renderer, kind, input, getTitle = () => '', 
     renderer.render(scene, mode === 'chase' ? camChase : camFP)
   }
   function resize(w, h) { const a = w / Math.max(1, h); [camChase, camFP].forEach((c) => { c.aspect = a; c.updateProjectionMatrix() }); camChase.fov = 52 + (a < 1 ? Math.min(28, (1 - a) * 40) : 0); camChase.updateProjectionMatrix() }
-  const hud = () => { const o = v.out(); return { kmh: Math.round(o.kmh), gear: o.gear, left: Math.max(0, S.home - (v.s - S.base) / 1000), hits: S.hits, note: S.note, flash: S.flash, rpm: Math.round(o.rpm) } }
-  function dispose() { mirrors.forEach((m) => m.rt.dispose()); world.dispose(); pivot.traverse((o) => { o.geometry && o.geometry.dispose(); o.material && [].concat(o.material).forEach((m) => m.dispose && m.dispose()) }); ext.wheelsGroup.traverse((o) => { o.geometry && o.geometry.dispose() }); scene.environment && scene.environment.dispose && scene.environment.dispose() }
-  return { v, world, road, ext, cabin, pivot, camChase, camFP, state: S, frame, resize, hud, dispose, setView(x) { S.view = x; applyView(); S.ch.ready = false }, setConditions(c) { world.setConditions(c) }, STEP }
+  const hud = () => { const o = v.out(); return { kmh: Math.round(o.kmh), gear: o.gear, left: Math.max(0, S.home - (v.s - S.base) / 1000), hits: S.hits, note: S.note, flash: S.flash, rpm: Math.round(o.rpm), boost: Math.ceil(v.boostT), ready: v.boostCd <= 0 && v.boostT <= 0, cd: Math.ceil(v.boostCd), fuel: Math.round(S.fuel), refueling: S.refuelReq, pickups: S.pickups, pickMsg: S.pkMsgT > 0 ? S.pkMsg : '', pick: S.pick ? { state: S.pick.state, dist: Math.max(0, Math.round(S.pick.s - v.s)), wait: Math.max(0, Math.ceil(PICK_WAIT - S.pick.t)) } : null } }
+  function dispose() { spotM.geometry.dispose(); spotMat.dispose(); mirrors.forEach((m) => m.rt.dispose()); world.dispose(); pivot.traverse((o) => { o.geometry && o.geometry.dispose(); o.material && [].concat(o.material).forEach((m) => m.dispose && m.dispose()) }); ext.wheelsGroup.traverse((o) => { o.geometry && o.geometry.dispose() }); scene.environment && scene.environment.dispose && scene.environment.dispose() }
+  return { v, world, road, ext, cabin, pivot, camChase, camFP, state: S, frame, resize, hud, dispose, setView(x) { S.view = x; applyView(); S.ch.ready = false }, setConditions(c) { world.setConditions(c) }, refuel, STEP }
 }

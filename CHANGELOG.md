@@ -1,4 +1,9 @@
 # Changelog
+## 3.1
+- Start the journey now asks for the route first, then the vehicle and playlist (the route section is gone from the landing page)
+- Garage and Score buttons next to Start the journey open the garage and the journey score as popups
+- The vintage radio now lives inside Driving Mode (stations switch the song language)
+- Driving game: fuel box with a Refuel / Charge button (key F); simple passenger pickup on a green spot with a 3 second wait (no wait for bikes); passengers add to the journey score with two new missions
 ## 3.0
 - New physics-based 3D driving simulator (`src/sim/`): continuous procedural highway with curves, hills, banked turns, guardrails, bridges, tunnels, dhabas, lamps and signs; per-vehicle physics (mass, tyres, power, gearing, suspension, weight transfer, regen, lean); wheels always on the real ground; collisions with traffic, obstacles and guardrails
 - Real 3D cabins for all five vehicles (steering wheel that turns, speedometer/RPM needles, gear display, mirrors, wipers, lights) plus a smooth chase camera; switching cameras never resets the vehicle

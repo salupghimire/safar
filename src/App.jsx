@@ -2,14 +2,14 @@ import {lazy,Suspense,useState,useEffect,useRef} from 'react'; import {AnimatePr
 import useLocalStorage from './hooks/useLocalStorage.js'; import useYouTubePlayer from './hooks/useYouTubePlayer.js'
 import {languages} from './data/poetry.js'; import {defaultPlaylists,emptyLists} from './data/sources.js'
 import Hero from './components/Hero.jsx'; import Welcome from './components/Welcome.jsx'; import DevPopup from './components/DevPopup.jsx'; import {vehicles} from './data/vehicles.js'; import Poetry from './components/Poetry.jsx'; import Vehicles from './components/Vehicles.jsx'
-import DrivingMode from './components/DrivingMode.jsx'; import Install from './components/Install.jsx'; import Journey from './components/Journey.jsx'; import Playlists from './components/Playlists.jsx'; import {PlayerBar} from './components/Music.jsx'; import {LiveButton,Navbar,HowTo,Footer} from './components/Extras.jsx'
+import DrivingMode from './components/DrivingMode.jsx'; import Install from './components/Install.jsx'; import Journey from './components/Journey.jsx'; import Playlists from './components/Playlists.jsx'; import Garage from './components/Garage.jsx'; import Score from './components/Score.jsx'; import {PlayerBar} from './components/Music.jsx'; import {LiveButton,Navbar,HowTo,Footer} from './components/Extras.jsx'
 const DriverView=lazy(()=>import('./components/DriverView.jsx'))
 const norm=a=>(a||[]).map(x=>typeof x==='string'?{id:x,name:''}:x)
 export default function App(){
  const [lang,setLang]=useLocalStorage('safar.lang','Hindi'),[vehicle,setVehicle]=useLocalStorage('safar.vehicle','bus')
  const [theme,setTheme]=useLocalStorage('safar.theme','dark'),[vol,setVol]=useLocalStorage('safar.vol',80),[muted,setMuted]=useLocalStorage('safar.muted',false)
  const [lists,setLists]=useLocalStorage('safar.playlists.v2',emptyLists),[source,setSource]=useLocalStorage('safar.source','default')
- const [splash,setSplash]=useState(true),[journey,setJourney]=useState(false),[manage,setManage]=useState(false),[drive,setDrive]=useState(false),[cabin,setCabin]=useState(false),[msg,setMsg]=useState('')
+ const [splash,setSplash]=useState(true),[journey,setJourney]=useState(false),[manage,setManage]=useState(false),[drive,setDrive]=useState(false),[cabin,setCabin]=useState(false),[garageOpen,setGarageOpen]=useState(false),[scoreOpen,setScoreOpen]=useState(false),[msg,setMsg]=useState('')
  const p=useYouTubePlayer('yt-player')
  useEffect(()=>{p.volume(vol)},[vol,p.ready]);useEffect(()=>{p.mute(muted)},[muted,p.ready])
  useEffect(()=>{document.documentElement.classList.toggle('light',theme==='light')},[theme])
@@ -41,12 +41,13 @@ export default function App(){
  return(<>
  <AnimatePresence>{splash&&<Welcome key="welcome"/>}</AnimatePresence>
  <Navbar theme={theme} toggleTheme={()=>setTheme(theme==='light'?'dark':'light')} lang={lang} setLang={changeLanguage} languages={languages} onAdd={()=>setManage(true)} onDrive={()=>setDrive(true)}><LiveButton song={p.title} state={p.state}/></Navbar>
- <main><Hero onStart={()=>setJourney(true)} vehicle={vehicle} setVehicle={setVehicle} vehicles={vehicles} riding={p.state==='playing'} lang={lang} setLang={changeLanguage} languages={languages}/><Poetry lang={lang}/><Vehicles vehicle={vehicle} setVehicle={setVehicle}/>
+ <main><Hero onStart={()=>setJourney(true)} onGarage={()=>setGarageOpen(true)} onScore={()=>setScoreOpen(true)} vehicle={vehicle} setVehicle={setVehicle} vehicles={vehicles} riding={p.state==='playing'} lang={lang} setLang={changeLanguage} languages={languages}/><Poetry lang={lang}/><Vehicles vehicle={vehicle} setVehicle={setVehicle}/>
  <div id="player" aria-hidden="true" style={{position:'fixed',left:'-9999px',top:0,width:200,height:200,overflow:'hidden'}}><div id="yt-player"/></div>
  <HowTo/><Install/></main><Footer/>
  <AnimatePresence>{journey&&<Journey lang={lang} source={source} setSource={setSource} mine={mine} pick={sel} setPick={x=>setPick({...pick,[lang]:x})} onPick={go} onManage={()=>{setJourney(false);setManage(true)}} onClose={()=>setJourney(false)}/>}
  {cabin&&<Suspense fallback={null}><DriverView p={p} vehicle={vehicle} onClose={()=>setCabin(false)}/></Suspense>}
- {drive&&<DrivingMode p={p} vehicle={vehicle} vol={vol} setVol={setVol} muted={muted} setMuted={setMuted} onClose={()=>setDrive(false)}/>}
- {manage&&<Playlists lang={lang} list={mine} pick={sel} onPick={x=>setPick({...pick,[lang]:x})} onAdd={add} onRemove={remove} onClose={()=>setManage(false)}/>}</AnimatePresence>
+ {drive&&<DrivingMode p={p} vehicle={vehicle} vol={vol} setVol={setVol} muted={muted} setMuted={setMuted} lang={lang} setLang={changeLanguage} languages={languages} onClose={()=>setDrive(false)}/>}
+ {manage&&<Playlists lang={lang} list={mine} pick={sel} onPick={x=>setPick({...pick,[lang]:x})} onAdd={add} onRemove={remove} onClose={()=>setManage(false)}/>}
+ {garageOpen&&<Garage key="garage" vehicle={vehicle} setVehicle={setVehicle} onClose={()=>setGarageOpen(false)}/>}{scoreOpen&&<Score key="score" onClose={()=>setScoreOpen(false)}/>}</AnimatePresence>
  {msg&&<p role="status" className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 rounded-full bg-maroon px-4 py-2 text-sm">{msg}</p>}
  <DevPopup/><PlayerBar p={p} lang={lang} muted={muted} setMuted={setMuted} vol={vol} setVol={setVol}/></>)}

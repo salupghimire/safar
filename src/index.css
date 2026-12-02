@@ -39,3 +39,9 @@ body{background-image:radial-gradient(900px 500px at 85% -5%,rgba(255,181,71,.10
 @keyframes dash{to{stroke-dashoffset:-64}}.road-run{animation:dash .9s linear infinite}
 .scroll-cue::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:#ffb547;animation:cue 1.6s ease-in-out infinite}.scroll-cue{position:relative}
 @keyframes cue{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(12px)}}
+@keyframes photozoom{from{transform:scale(1.02)}to{transform:scale(1.09)}}
+.photo-zoom{animation:photozoom 26s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.photo-zoom,.embers span,.safar-title{animation:none}}
+.needle{transition:transform .3s linear}@media (prefers-reduced-motion:reduce){.needle{transition:none}}
+.tuning{animation:tune .35s steps(2) infinite;color:#ffb547}@keyframes tune{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.tuning{animation:none}}

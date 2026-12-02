@@ -1,16 +1,17 @@
 // Procedural highway in WORLD coordinates (x right, y up, z back; the road starts heading -Z).
 // s = distance along the centreline, lat = signed offset to the right of it. Everything that needs the road
 // (physics, meshes, scenery, traffic, cameras) asks this one model, so they can never disagree.
-export const ROAD_HALF = 5.5      // asphalt half-width
-export const SHOULDER = 6.4       // asphalt + gravel shoulder half-width (guardrails sit just outside)
-export const LANES = [-3.4, 0, 3.4]
+export const ROAD_HALF = 6.5      // asphalt half-width (wider road)
+export const SHOULDER = 7.6       // asphalt + gravel shoulder half-width (guardrails sit just outside)
+export const WALL = SHOULDER + 0.3 // road-edge barrier: vehicles can never leave the road past this line
+export const LANES = [-4, 0, 4]
 const TAU = Math.PI * 2
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 const periodic = (s, start, period, len) => { if (s < start) return 0; const b = (s - start) % period; return b < len ? ss(0, 20, b) * ss(0, 20, len - b) : 0 }
 export const BRIDGE = { start: 1500, period: 1900, len: 110 }
 export const TUNNEL = { start: 2500, period: 2300, len: 170 }
-export const DHABA = { start: 640, period: 480, halfS: 17, x0: 6.4, x1: 24 } // roadside dhaba sites (flat pad) - used by terrain AND scenery
+export const DHABA = { start: 640, period: 480, halfS: 17, x0: 7.6, x1: 24 } // roadside dhaba sites (flat pad) - used by terrain AND scenery
 
 export function createRoad(seed = 11) {
   const r = mulberry32(seed)
@@ -54,8 +55,8 @@ export function createRoad(seed = 11) {
   // small vertical roughness only the suspension feels
   function bump(s, lat) {
     const a = Math.abs(lat)
-    if (a < 5.1) { const j = (s + 3 * Math.sin(s * 0.02)) % 21; return 0.004 * Math.sin(s * 3.1) * Math.sin(s * 0.73) - (j < 0.25 ? 0.006 * Math.sin((j / 0.25) * Math.PI) : 0) }
-    if (a < 5.5) return 0.009 * Math.sin(s * 12.5) // rumble strip
+    if (a < ROAD_HALF - 0.4) { const j = (s + 3 * Math.sin(s * 0.02)) % 21; return 0.004 * Math.sin(s * 3.1) * Math.sin(s * 0.73) - (j < 0.25 ? 0.006 * Math.sin((j / 0.25) * Math.PI) : 0) }
+    if (a < ROAD_HALF) return 0.009 * Math.sin(s * 12.5) // rumble strip
     if (a < SHOULDER) return 0.02 * Math.sin(s * 5 + lat * 3) * Math.cos(s * 1.7)
     return 0.07 * Math.sin(s * 2.3 + lat * 1.7) * Math.sin(s * 0.9 - lat * 0.5)
   }

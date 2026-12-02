@@ -8,7 +8,7 @@ import { glowTexture, roadTexture, noiseTexture, labelTexture, windowTexture } f
 import { NIGHT, TOD, DEFAULT_TOD, DEFAULT_WEATHER } from './themes.js'
 import { CONFIGS } from './vehicleConfigs.js'
 const CL = 24, DS = 4, ROWS = CL / DS + 1, NCH = 30, BEHIND = 3
-const LATS = [6.4, 6.8, 9.5, 14, 21, 33, 52, 82, 130, 205, 300, 420]
+const LATS = [7.6, 8.0, 10.6, 14, 21, 33, 52, 82, 130, 205, 300, 420]
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 const hash = (a, b = 0) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul((b | 0) + 7, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 
@@ -67,7 +67,7 @@ export function createWorld({ road, kind = 'bus', quality = 1 }) {
         const lat = (side ? 1 : -1) * LATS[c], y = road.terrain(s, lat), vi = r * TV + side * LATS.length + c
         tp.setXYZ(vi, f.x + f.rx * lat, y, f.z + f.rz * lat); tu.setXY(vi, (f.x + f.rx * lat) / 9, (f.z + f.rz * lat) / 9)
         const a = LATS[c], rockMix = ss(40, 160, a) * 0.6 + ss(30, 80, y - f.y) * 0.5, snowMix = ss(70, 100, y - f.y) * (N.pine ? 1 : 0.35)
-        col.copy(a < 8 ? grav : gcol).lerp(rock, Math.min(1, rockMix)).lerp(snow, snowMix); tc.setXYZ(vi, col.r, col.g, col.b)
+        col.copy(a < 9 ? grav : gcol).lerp(rock, Math.min(1, rockMix)).lerp(snow, snowMix); tc.setXYZ(vi, col.r, col.g, col.b)
       }
     }
     rp.needsUpdate = ru.needsUpdate = tp.needsUpdate = tc.needsUpdate = tu.needsUpdate = true; ch.rg.computeVertexNormals(); ch.tg.computeVertexNormals()

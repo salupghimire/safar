@@ -1,6 +1,7 @@
 // Planar vehicle dynamics (bicycle model with load-dependent tyres and a friction circle) + a 3-DOF sprung body
 // (heave / pitch / roll) driven by the real ground height under each wheel. Fixed-step, no rendering code.
 import { CONFIGS } from './vehicleConfigs.js'
+import { ROAD_HALF, WALL } from './roadModel.js'
 const G = 9.81, TAU = Math.PI * 2
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
@@ -13,7 +14,7 @@ export function createVehicle(kind, road, o = {}) {
   const s0 = o.s ?? 220, lat0 = o.lat ?? 0, p = road.surface(s0, lat0), f = road.frame(s0)
   const v = { C, kind, bike, road, wet: o.wet || 0, x: p.x, z: p.z, psi: f.psi, vx: C.cruise, vy: 0, r: 0, delta: 0, latT: lat0, s: s0, lat: lat0,
     yw: 0, th: 0, ph: 0, vh: 0, wth: 0, wph: 0, thr: 0, brk: 0, I: 0.4, gear: 0, gearT: 0, rpm: C.engine.idle, ax: 0, ay: 0, lean: 0, wheelRot: 0,
-    gnd: [], gPrev: [], Fz: [], contact: null, hit: 0, t: 0, revMode: false }
+    gnd: [], gPrev: [], Fz: [], contact: null, hit: 0, t: 0, revMode: false, boostT: 0, boostCd: 20, boostHeld: false, railCd: 0, dtc: 1 / 120, cap: null, hold: false, noFuel: false }
   const world = (i) => { const c = corners[i], sn = Math.sin(v.psi), cs = Math.cos(v.psi); return { x: v.x + sn * c.x + cs * c.y, z: v.z - cs * c.x + sn * c.y } }
   const sample = () => { for (let i = 0; i < corners.length; i++) { const w = world(i); v.gnd[i] = road.ground(w.x, w.z, v.s, v.wet) } }
   sample()
@@ -24,7 +25,7 @@ export function createVehicle(kind, road, o = {}) {
   v.autoGear = () => { const e = C.engine; if (e.type === 'ev') return; const wOm = Math.abs(v.vx) / C.rW; let g = e.gears.length - 1; while (g > 0 && (wOm * e.gears[g] * e.final * 60) / TAU < e.down * 1.3) g--; v.gear = g; v.rpm = Math.max(e.idle, (wOm * e.gears[g] * e.final * 60) / TAU) }
   v.autoGear()
   v.step = (inp, dt) => {
-    v.t += dt
+    v.t += dt; v.dtc = dt
     const sn = Math.sin(v.psi), cs = Math.cos(v.psi), e = C.engine
     // ---- ground contact under every wheel (shared world coordinates)
     sample()
@@ -49,8 +50,12 @@ export function createVehicle(kind, road, o = {}) {
     v.fzF = v.fzF === undefined ? rawF : v.fzF + (rawF - v.fzF) * Math.min(1, dt * 18); v.fzR = v.fzR === undefined ? rawR : v.fzR + (rawR - v.fzR) * Math.min(1, dt * 18) // tyre load relaxation
     const Fzf = Math.max(0.2 * C.mass * G * shF, v.fzF), Fzr = Math.max(0.2 * C.mass * G * shR, v.fzR)
     // ---- driver: W / Space / S, otherwise automatic cruise control
-    const speed = v.vx, axis = inp.steer ? clamp(inp.steer, -1, 1) : (inp.right ? 1 : 0) - (inp.left ? 1 : 0), latMax = bike ? 4.8 : 11
+    const speed = v.vx, axis = inp.steer ? clamp(inp.steer, -1, 1) : (inp.right ? 1 : 0) - (inp.left ? 1 : 0), latMax = Math.max(1, ROAD_HALF - C.W / 2 - (bike ? 0.8 : 0.25)) // the lane target can never leave the asphalt
     const rev = !!inp.rev && C.reverse > 0, wantRev = rev || (!!inp.slow && !inp.throttle && speed < 1.2 && C.reverse > 0)
+    // booster: ready 20 s after the start, then once every 60 s; lasts 5 s (key Shift / B or the Boost button)
+    if (inp.boost && !v.boostHeld && v.boostCd <= 0 && v.boostT <= 0) { v.boostT = 5; v.boostCd = 60 }
+    v.boostHeld = !!inp.boost; v.boostT = Math.max(0, v.boostT - dt); v.boostCd = Math.max(0, v.boostCd - dt)
+    const boosting = v.boostT > 0 && !inp.brake && !wantRev, vcap = C.vmax * (boosting ? 1.3 : 1)
     let thrT = 0, brkT = 0
     if (inp.brake) { brkT = 1 }
     else if (rev) { if (speed > 0.5) brkT = 0.7; else if (inp.throttle) thrT = -0.9; else brkT = Math.abs(speed) > 0.15 ? 0.4 : 0 } // R: gas drives backwards
@@ -58,6 +63,11 @@ export function createVehicle(kind, road, o = {}) {
     else if (inp.throttle && !inp.slow) { thrT = 1; v.I = clamp(v.thr, 0, 0.8) }
     else if (inp.slow) { brkT = speed > 1.2 ? 0.3 : 0 }
     else { const er = C.cruise - speed; v.I = clamp(v.I + er * 0.12 * dt, 0, 0.8); thrT = clamp(0.3 * er + v.I, 0, 1); if (speed > C.cruise + 0.3) brkT = clamp((speed - C.cruise - 0.3) * 0.05, 0, 0.18) }
+    if (boosting) thrT = 1
+    // pickup: ease down so the vehicle stops on the green spot (cap), stand still while the passenger boards (hold); empty tank = no drive
+    if (v.cap != null && !inp.brake && !rev && !wantRev) { const er2 = v.cap - speed; if (er2 < 0) { thrT = Math.min(thrT, 0); brkT = Math.max(brkT, clamp(-er2 * 0.35, 0, 0.8)) } else thrT = Math.min(thrT, clamp(0.3 * er2 + v.I, 0, 1)) }
+    if (v.hold) { thrT = 0; brkT = 1 }
+    if (v.noFuel) { thrT = Math.min(thrT, 0); brkT = Math.max(brkT, speed > 0.3 ? 0.3 : 0) }
     v.thr += clamp(thrT - v.thr, -3.5 * dt, 2.2 * dt); v.brk += clamp(brkT - v.brk, -4 * dt, 3.2 * dt); v.revMode = wantRev || (v.revMode && speed < 0.3 && !!inp.slow)
     // ---- engine, gearbox
     const isEV = e.type === 'ev', ratio = e.gears[v.gear] * e.final, wOm = Math.abs(speed) / C.rW
@@ -65,7 +75,7 @@ export function createVehicle(kind, road, o = {}) {
     if (!isEV && v.thr >= 0 && speed > -0.5) { v.gearT -= dt; if (v.gearT <= 0) { if (rpm > e.up && v.gear < e.gears.length - 1) { v.gear++; v.gearT = 0.8 } else if (rpm < e.down && v.gear > 0) { v.gear--; v.gearT = 0.8 } } }
     v.rpm += (rpm - v.rpm) * Math.min(1, dt * 12)
     const x = isEV ? 0 : rpm / e.red; let Fd = 0
-    if (v.thr > 0) { const T = isEV ? Math.min(e.tmax, e.pmax / Math.max(rpm * TAU / 60, 1)) : e.tmax * clamp(1 - 1.6 * (x - 0.5) ** 2, 0.35, 1); Fd = (T * ratio * e.eff / C.rW) * v.thr; Fd *= clamp(1 - (speed - C.vmax) / 1.5, 0, 1) }
+    if (v.thr > 0) { const T = isEV ? Math.min(e.tmax, e.pmax / Math.max(rpm * TAU / 60, 1)) : e.tmax * clamp(1 - 1.6 * (x - 0.5) ** 2, 0.35, 1); Fd = (T * ratio * e.eff / C.rW) * v.thr; Fd *= (boosting ? 1.9 : 1) * clamp(1 - (speed - vcap) / 1.5, 0, 1) }
     else if (v.thr < 0 && speed > -C.reverse) Fd = -(e.tmax * e.gears[0] * e.final * 0.5 * e.eff / C.rW) * (-v.thr) * 0.5
     let Fe = 0; if (v.thr < 0.03 && speed > 1.5) Fe = isEV ? -C.regen * C.mass * G * ss(1.5, 4, speed) * (1 + 1.2 * v.brk) : -e.brake * x * (ratio / (e.gears[0] * e.final) + 0.3)
     const Fb = -Math.tanh(speed * 3) * v.brk * C.brakeG * C.mass * G
@@ -77,7 +87,8 @@ export function createVehicle(kind, road, o = {}) {
     let dT
     if (!wantRev && (speed > 0.6 || (axis === 0 && v.assist))) { v.assist = true
       v.latT = clamp(v.latT + axis * C.latRate * Math.min(1, speed / 6) * dt, -latMax, latMax)
-      const Ld = clamp(5 + 1.0 * speed, 7, 42), pt = road.surface(v.s + Ld, v.latT), dx = pt.x - v.x, dz = pt.z - v.z
+      if (bike) v.latT = clamp(v.latT, v.lat - 2.2, v.lat + 2.2) // a bike only leans so far ahead of itself: quick but no overshoot
+      const Ld = bike ? clamp(3.5 + 0.7 * speed, 6, 26) : clamp(5 + 1.0 * speed, 7, 42), pt = road.surface(v.s + Ld, v.latT), dx = pt.x - v.x, dz = pt.z - v.z
       const fw = dx * sn - dz * cs, rt = dx * cs + dz * sn
       dT = Math.atan((2 * C.Lw * Math.sin(Math.atan2(rt, Math.max(fw, 0.1)))) / Math.max(Math.hypot(fw, rt), 1)) + clamp(0.012 * (12 / Math.max(speed, 12)) ** 2 * (v.latT - v.lat), -0.04, 0.04)
     } else { v.assist = false; dT = axis * C.lock * 0.7; if (axis !== 0 || wantRev) v.latT = v.lat }
@@ -104,7 +115,7 @@ export function createVehicle(kind, road, o = {}) {
     if (bike) { // lean follows the turn (a bit more than the pure balance angle), fades in with speed so a slow bike stays upright, and responds faster
       const target = clamp(Math.atan((v.vx * v.r) / G) * 1.15, -0.8, 0.8) * ss(0.5, 3.5, Math.abs(v.vx))
       v.lean += (target - v.lean) * Math.min(1, dt / 0.08)
-      if (v.vx > C.vmax) v.vx += (C.vmax - v.vx) * Math.min(1, dt * 4) // top speed limit (was exceeded: 125 vs 120 km/h)
+      if (v.vx > vcap) v.vx += (vcap - v.vx) * Math.min(1, dt * 4) // top speed limit (was exceeded: 125 vs 120 km/h)
     }
     // ---- integrate in world coordinates
     v.psi += v.r * dt
@@ -144,17 +155,22 @@ export function createVehicle(kind, road, o = {}) {
         v.hit = 0.6; events.push({ type: 'crash', impact: -vn, ob })
       }
     }
-    // guardrail wall + terrain edge
-    const rail = v.road.railAt(v.s) ? 6.5 : 24
-    for (let i = 0; i < v.gnd.length; i++) {
-      const lat = v.gnd[i].lat, over = Math.abs(lat) - rail
-      if (over > 0) {
-        const sg = Math.sign(lat), fr = v.gnd[i].frame, nx = -sg * fr.rx, nz = -sg * fr.rz
-        v.x += nx * over; v.z += nz * over
+    // road-edge barrier: a soft, body-aware wall just outside the shoulder (the guardrail where one is drawn).
+    // It eases the vehicle back, scrubs a little speed and lines it up with the road - no snapping, no bouncing.
+    const fr = v.frame, dtc = v.dtc
+    v.railCd = Math.max(0, v.railCd - dtc)
+    if (fr) {
+      const dth = Math.atan2(Math.sin(v.psi - fr.psi), Math.cos(v.psi - fr.psi)), ext = hw * Math.abs(Math.cos(dth)) + hl * Math.abs(Math.sin(dth))
+      const sg = v.lat >= 0 ? 1 : -1, pen = Math.abs(v.lat) + ext - WALL
+      if (pen > 0) {
+        const nx = -sg * fr.rx, nz = -sg * fr.rz, k = Math.min(1, 0.3 + pen * 1.5)
+        v.x += nx * pen * k; v.z += nz * pen * k
         const wvx = v.vx * T.x + v.vy * R.x, wvz = v.vx * T.z + v.vy * R.z, vn = wvx * nx + wvz * nz
-        if (vn < 0) { const nvx = wvx - 1.2 * vn * nx, nvz = wvz - 1.2 * vn * nz; v.vx = (nvx * T.x + nvz * T.z) * 0.97; v.vy = nvx * R.x + nvz * R.z; v.hit = 0.6; events.push({ type: 'rail', impact: -vn }) }
-        v.vx *= 1 - 0.6 * 0.008
-        v.r *= 0.9
+        if (vn < 0) {
+          const nvx = wvx - 1.05 * vn * nx, nvz = wvz - 1.05 * vn * nz; v.vx = nvx * T.x + nvz * T.z; v.vy = nvx * R.x + nvz * R.z
+          if (-vn > 1.2 && v.railCd <= 0) { v.hit = 0.6; v.railCd = 0.6; events.push({ type: 'rail', impact: -vn }) }
+        }
+        v.vx *= 1 - 0.9 * dtc; v.vy *= 1 - 4 * dtc; v.psi -= dth * Math.min(1, 4 * dtc); v.r *= 1 - Math.min(1, 10 * dtc)
       }
     }
     return events

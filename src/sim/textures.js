@@ -7,15 +7,15 @@ export function glowTexture() {
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)')
   g.fillStyle = r; g.fillRect(0, 0, 64, 64); return tex(c)
 }
-// Road ribbon texture: 12.8 m wide (11 m asphalt + gravel shoulders) x 36 m long (3 dash periods of 12 m).
+// Road ribbon texture: 15.2 m wide (13 m asphalt + gravel shoulders) x 36 m long (3 dash periods of 12 m).
 export function roadTexture(aniso) {
-  const W = 512, H = 1024, c = cv(W, H); if (!c) return null; const g = c.getContext('2d'), mx = W / 12.8, my = H / 36
+  const W = 512, H = 1024, c = cv(W, H); if (!c) return null; const g = c.getContext('2d'), mx = W / 15.2, my = H / 36
   g.fillStyle = '#2b2e35'; g.fillRect(0, 0, W, H)
   for (let i = 0; i < 9000; i++) { const v = (40 + Math.random() * 28) | 0; g.fillStyle = `rgba(${v},${v},${v + 4},${0.25 + Math.random() * 0.3})`; g.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 2, 1 + Math.random() * 2) }
-  ;[-3.4, 0, 3.4].forEach((lx) => [-0.9, 0.9].forEach((o) => { const x = W / 2 + (lx + o) * mx, gr = g.createLinearGradient(x - 18, 0, x + 18, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 18, 0, 36, H) }))
-  g.fillStyle = '#4a443b'; g.fillRect(0, 0, W / 2 - 5.5 * mx, H); g.fillRect(W / 2 + 5.5 * mx, 0, W / 2 - 5.5 * mx, H)
-  g.fillStyle = '#e9e4d6'; [-1, 1].forEach((s) => g.fillRect(W / 2 + s * 5.1 * mx - 0.075 * mx, 0, 0.15 * mx, H))
-  for (let k = 0; k < 3; k++) [-1, 1].forEach((s) => g.fillRect(W / 2 + s * 1.7 * mx - 0.07 * mx, k * 12 * my, 0.14 * mx, 4 * my))
+  ;[-4, 0, 4].forEach((lx) => [-0.9, 0.9].forEach((o) => { const x = W / 2 + (lx + o) * mx, gr = g.createLinearGradient(x - 18, 0, x + 18, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 18, 0, 36, H) }))
+  g.fillStyle = '#4a443b'; g.fillRect(0, 0, W / 2 - 6.5 * mx, H); g.fillRect(W / 2 + 6.5 * mx, 0, W / 2 - 6.5 * mx, H)
+  g.fillStyle = '#e9e4d6'; [-1, 1].forEach((s) => g.fillRect(W / 2 + s * 6.1 * mx - 0.075 * mx, 0, 0.15 * mx, H))
+  for (let k = 0; k < 3; k++) [-1, 1].forEach((s) => g.fillRect(W / 2 + s * 2.0 * mx - 0.07 * mx, k * 12 * my, 0.14 * mx, 4 * my))
   return tex(c, { aniso })
 }
 export function noiseTexture(hex, repeat) {
